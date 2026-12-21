@@ -83,7 +83,7 @@ export default function OffersShowcase({ offers, onSelectCategory }: OffersShowc
   return (
     <section
       aria-label="Special Offers and Flash Sales"
-      className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8 lg:pt-14"
+      className="mx-auto max-w-7xl px-4 pt-7 sm:px-6 sm:pt-9 lg:px-8 lg:pt-10"
     >
       <div className="flex items-end justify-between gap-4">
         <div>
@@ -102,7 +102,7 @@ export default function OffersShowcase({ offers, onSelectCategory }: OffersShowc
 
       {/* Horizontal snap strip on mobile, responsive grid on tablet/desktop */}
       <div
-        className={`mt-5 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 no-scrollbar md:grid md:overflow-visible md:pb-0 ${
+        className={`mt-3.5 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 no-scrollbar sm:gap-4 md:grid md:overflow-visible md:pb-0 ${
           visibleOffers.length === 1
             ? 'md:grid-cols-1'
             : visibleOffers.length === 2

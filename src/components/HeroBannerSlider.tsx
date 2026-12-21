@@ -88,7 +88,7 @@ export default function HeroBannerSlider({ banners, onSelectCategory }: HeroBann
       aria-label="Featured Campaigns"
     >
       {/* Fixed responsive aspect frame for fast zero-CLS rendering */}
-      <div className="relative min-h-[420px] w-full sm:min-h-[480px] lg:min-h-[560px]">
+      <div className="relative min-h-[340px] w-full sm:min-h-[420px] lg:min-h-[490px]">
         {/* Background layer */}
         <div
           key={`bg-${active.id}-${safeIndex}`}
@@ -118,10 +118,10 @@ export default function HeroBannerSlider({ banners, onSelectCategory }: HeroBann
                 style={{
                   background:
                     safeIndex % 3 === 0
-                      ? 'radial-gradient(ellipse 70% 80% at 78% 45%, rgba(249,134,54,0.28) 0%, rgba(20,29,43,0.4) 48%, #0E1520 100%)'
+                      ? 'radial-gradient(ellipse 72% 82% at 76% 42%, rgba(249,134,54,0.36) 0%, rgba(28,42,64,0.45) 48%, #121D2D 100%)'
                       : safeIndex % 3 === 1
-                        ? 'radial-gradient(ellipse 68% 85% at 74% 38%, rgba(74,98,122,0.42) 0%, rgba(20,29,43,0.5) 52%, #0E1520 100%)'
-                        : 'radial-gradient(ellipse 70% 80% at 80% 55%, rgba(226,110,31,0.3) 0%, rgba(20,29,43,0.45) 50%, #0E1520 100%)',
+                        ? 'radial-gradient(ellipse 70% 85% at 72% 36%, rgba(102,132,166,0.48) 0%, rgba(28,42,64,0.5) 52%, #121D2D 100%)'
+                        : 'radial-gradient(ellipse 72% 82% at 78% 52%, rgba(226,110,31,0.38) 0%, rgba(28,42,64,0.46) 50%, #121D2D 100%)',
                 }}
               />
               {/* Subtle geometric angled bars echoing PriyoMan logo DNA */}
@@ -142,28 +142,28 @@ export default function HeroBannerSlider({ banners, onSelectCategory }: HeroBann
             </div>
           )}
 
-          {/* Measured contrast scrim ensuring >= 4.5:1 legibility over any Sheet banner photo */}
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0E1520]/90 via-[#0E1520]/58 to-[#0E1520]/18" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0E1520]/65 via-transparent to-transparent" />
+          {/* Lighter, refined scrim so background image/glow shines through cleanly */}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0E1520]/62 via-[#0E1520]/26 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0E1520]/62 via-[#0E1520]/16 to-transparent" />
         </div>
 
-        {/* Foreground Content */}
+        {/* Foreground Content — Compact & anchored lower for balanced mobile/desktop framing */}
         <div
           key={`fg-${active.id}-${safeIndex}`}
-          className="relative z-10 mx-auto flex min-h-[420px] max-w-7xl flex-col justify-center px-4 py-14 sm:min-h-[480px] sm:px-6 lg:min-h-[560px] lg:px-8"
+          className="relative z-10 mx-auto flex min-h-[340px] max-w-7xl flex-col justify-end px-4 pt-20 pb-14 sm:min-h-[420px] sm:px-6 sm:pt-24 sm:pb-16 lg:min-h-[490px] lg:px-8 lg:pb-16"
         >
-          <div className="max-w-xl">
+          <div className="max-w-md drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] sm:max-w-lg">
             {active.kicker && (
-              <div className="pm-fade-up text-xs font-medium tracking-wide text-[#FBA15E]">
+              <div className="pm-fade-up text-[11px] font-medium tracking-wide text-[#FBA15E] sm:text-xs">
                 {active.kicker}
               </div>
             )}
 
             <h1
-              className="pm-fade-up pm-delay-1 mt-3 font-display font-bold tracking-tight text-white"
+              className="pm-fade-up pm-delay-1 mt-1.5 font-display font-bold tracking-tight text-white sm:mt-2"
               style={{
-                fontSize: 'clamp(2.35rem, 5vw, 4.15rem)',
-                lineHeight: 1.04,
+                fontSize: 'clamp(1.6rem, 3.4vw, 2.75rem)',
+                lineHeight: 1.08,
                 textWrap: 'balance',
               }}
             >
@@ -171,23 +171,23 @@ export default function HeroBannerSlider({ banners, onSelectCategory }: HeroBann
             </h1>
 
             {active.subtitle && (
-              <p className="pm-fade-up pm-delay-2 mt-4 max-w-lg text-[15px] leading-relaxed text-[#DDE5EF] sm:text-base">
+              <p className="pm-fade-up pm-delay-2 mt-2 max-w-md text-xs leading-relaxed text-[#E6ECF5] sm:text-sm">
                 {active.subtitle}
               </p>
             )}
 
-            <div className="pm-fade-up pm-delay-3 mt-7 flex flex-wrap items-center gap-4">
+            <div className="pm-fade-up pm-delay-3 mt-4 flex flex-wrap items-center gap-3 sm:mt-5">
               <button
                 type="button"
                 onClick={handleCta}
-                className="inline-flex h-12 items-center gap-2 rounded-lg bg-[#F98636] px-6 text-sm font-semibold text-[#0E1520] transition-colors hover:bg-[#FBA15E] whitespace-nowrap shrink-0"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#F98636] px-4 text-xs font-semibold text-[#0E1520] transition-colors hover:bg-[#FBA15E] whitespace-nowrap shrink-0 sm:h-10 sm:px-5 sm:text-[13px]"
               >
                 {active.buttonText || 'Shop Now'}
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-3.5 w-3.5" />
               </button>
               <a
                 href="#shop"
-                className="text-sm font-medium text-white/85 underline decoration-white/35 underline-offset-4 transition-colors hover:text-white hover:decoration-[#F98636] whitespace-nowrap shrink-0"
+                className="text-xs font-medium text-white/90 underline decoration-white/40 underline-offset-4 transition-colors hover:text-white hover:decoration-[#F98636] whitespace-nowrap shrink-0 sm:text-[13px]"
               >
                 Browse All Items
               </a>
@@ -197,7 +197,7 @@ export default function HeroBannerSlider({ banners, onSelectCategory }: HeroBann
 
         {/* Bottom Controls Bar: Slide Indicators + Prev/Next/Pause */}
         {count > 1 && (
-          <div className="absolute right-0 bottom-5 left-0 z-20 mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <div className="absolute right-0 bottom-3.5 left-0 z-20 mx-auto flex max-w-7xl items-center justify-between px-4 sm:bottom-4 sm:px-6 lg:px-8">
             <div className="flex items-center gap-2">
               {banners.map((b, i) => {
                 const isActive = i === safeIndex;
@@ -208,7 +208,7 @@ export default function HeroBannerSlider({ banners, onSelectCategory }: HeroBann
                     onClick={() => setIndex(i)}
                     aria-label={`Go to banner ${i + 1}: ${b.title}`}
                     className={`group relative h-1.5 overflow-hidden rounded-full transition-all ${
-                      isActive ? 'w-12 bg-white/25' : 'w-5 bg-white/30 hover:bg-white/55'
+                      isActive ? 'w-10 bg-white/30' : 'w-4 bg-white/35 hover:bg-white/60'
                     }`}
                   >
                     {isActive && (
@@ -222,7 +222,7 @@ export default function HeroBannerSlider({ banners, onSelectCategory }: HeroBann
                   </button>
                 );
               })}
-              <span className="ml-2 font-mono text-[11px] text-white/75 tabular-nums">
+              <span className="ml-1.5 font-mono text-[10px] text-white/80 tabular-nums sm:text-[11px]">
                 {String(safeIndex + 1).padStart(2, '0')} / {String(count).padStart(2, '0')}
               </span>
             </div>
@@ -232,25 +232,25 @@ export default function HeroBannerSlider({ banners, onSelectCategory }: HeroBann
                 type="button"
                 onClick={() => setPaused((p) => !p)}
                 aria-label={paused ? 'Play banner slider' : 'Pause banner slider'}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#0E1520]/65 text-white transition-colors hover:bg-[#0E1520]"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#0E1520]/55 text-white transition-colors hover:bg-[#0E1520]/85"
               >
-                {paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}
+                {paused ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
               </button>
               <button
                 type="button"
                 onClick={goPrev}
                 aria-label="Previous banner"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#0E1520]/65 text-white transition-colors hover:bg-[#0E1520]"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#0E1520]/55 text-white transition-colors hover:bg-[#0E1520]/85"
               >
-                <ChevronLeft className="h-4 w-4" />
+                <ChevronLeft className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
                 onClick={goNext}
                 aria-label="Next banner"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#0E1520]/65 text-white transition-colors hover:bg-[#0E1520]"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#0E1520]/55 text-white transition-colors hover:bg-[#0E1520]/85"
               >
-                <ChevronRight className="h-4 w-4" />
+                <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>

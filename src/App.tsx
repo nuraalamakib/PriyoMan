@@ -653,7 +653,7 @@ export default function App() {
 
       {/* Kinetic Ticker Strip (auto-hides if left empty in Sheet) */}
       {marqueeItems.length > 0 && (
-        <div className="overflow-hidden border-b border-[#E2E8F0] bg-white py-3">
+        <div className="overflow-hidden border-b border-[#E2E8F0] bg-white py-2">
           <div className="pm-marquee-track text-xs font-semibold tracking-wide text-[#334561]">
             {[...marqueeItems, ...marqueeItems, ...marqueeItems, ...marqueeItems].map((text, idx) => (
               <span key={idx} className="mx-6 inline-flex items-center gap-6 whitespace-nowrap">
@@ -666,11 +666,11 @@ export default function App() {
       )}
 
       {/* Section 2: Quick Category Cards (Auto-Generated from Google Sheet) */}
-      <section className="pm-reveal mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8 lg:pt-16">
+      <section className="pm-reveal mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-8 lg:px-8 lg:pt-10">
         <div className="flex items-end justify-between gap-4">
           <div>
             <div className="text-xs font-medium text-[#526075]">Browse by Department</div>
-            <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#141D2B] sm:text-3xl">
+            <h2 className="mt-0.5 font-display text-2xl font-bold tracking-tight text-[#141D2B] sm:text-3xl">
               Shop Categories
             </h2>
           </div>
@@ -683,7 +683,7 @@ export default function App() {
           </button>
         </div>
 
-        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:gap-6">
+        <div className="mt-3.5 grid grid-cols-2 gap-3 sm:mt-5 sm:grid-cols-4 sm:gap-4 lg:gap-5">
           {categoryTree.map((cat) => {
             const active = selectedCategory === cat.name;
             return (
@@ -704,7 +704,7 @@ export default function App() {
                     className="transition-transform duration-300 group-hover:scale-105"
                   />
                 </div>
-                <div className="flex items-center justify-between px-3.5 py-3">
+                <div className="flex items-center justify-between px-3 py-2.5">
                   <div className="min-w-0">
                     <div className="truncate font-display text-sm font-bold text-[#141D2B]">
                       {cat.name}
@@ -728,7 +728,7 @@ export default function App() {
       />
 
       {/* Section 3: Main Product Catalog with Live Per-Size & Per-Color Stock */}
-      <main id="shop" className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+      <main id="shop" className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
             <div className="text-xs font-medium text-[#526075]">
@@ -1082,7 +1082,7 @@ export default function App() {
 
           if (!isShowcaseMode) {
             return (
-              <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-8">
+              <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 lg:gap-6">
                 {filteredProducts.map((product) => renderProductCard(product, false))}
               </div>
             );
@@ -1094,7 +1094,7 @@ export default function App() {
           })();
 
           return (
-            <div className="mt-8 space-y-12">
+            <div className="mt-5 space-y-7 sm:space-y-9">
               {/* Row 1: Featured Items on Top */}
               <section aria-label="Featured Items">
                 <div className="flex items-end justify-between gap-3 border-b border-[#E5E9F0] pb-3">
@@ -1167,7 +1167,7 @@ export default function App() {
       <section id="story" className="pm-reveal border-t border-[#E5E9F0] bg-white">
         {/* Service Guarantees Strip */}
         <div className="border-b border-[#EEF1F5]">
-          <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-8 sm:grid-cols-3 sm:px-6 lg:px-8">
+          <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-4 py-5 sm:grid-cols-3 sm:gap-6 sm:px-6 sm:py-6 lg:px-8">
             <div className="flex items-start gap-3.5">
               <Truck className="mt-0.5 h-5 w-5 shrink-0 text-[#E26E1F]" />
               <div>
@@ -1198,8 +1198,8 @@ export default function App() {
           </div>
         </div>
 
-        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-16">
-          <div className="pm-neon-card flex flex-col justify-between rounded-2xl border border-[#F5CFB0] bg-gradient-to-br from-[#FFF7F0] via-[#FFF2E6] to-[#FFE8D4] p-7 text-[#141D2B] shadow-sm sm:p-8 lg:col-span-6">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 px-4 py-7 sm:gap-6 sm:px-6 sm:py-9 lg:grid-cols-12 lg:gap-6 lg:px-8 lg:py-10">
+          <div className="pm-neon-card flex flex-col justify-between rounded-2xl border border-[#F5CFB0] bg-gradient-to-br from-[#FFF7F0] via-[#FFF2E6] to-[#FFE8D4] p-5 text-[#141D2B] shadow-sm sm:p-6 lg:col-span-6">
             <div>
               <div className="flex items-center justify-between gap-3">
                 <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#E26E1F]">
@@ -1246,7 +1246,7 @@ export default function App() {
 
           <div
             id="contact"
-            className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#141D2B] p-7 text-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#F98636]/55 hover:shadow-[0_16px_32px_-12px_rgba(249,134,54,0.28)] sm:p-8 lg:col-span-6"
+            className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#141D2B] p-5 text-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#F98636]/55 hover:shadow-[0_16px_32px_-12px_rgba(249,134,54,0.28)] sm:p-6 lg:col-span-6"
           >
             <div>
               <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#F98636]">
@@ -1292,7 +1292,7 @@ export default function App() {
 
       {/* Sheet-Editable Compact Footer with Social Links & Centered Copyright */}
       <footer className="border-t border-[#E5E9F0] bg-[#0E1520] text-[#CBD5E1]">
-        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-7 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
           <div className="grid grid-cols-1 gap-5 text-center sm:grid-cols-3 sm:items-center sm:text-left">
             {/* Brand Column */}
             <div className="flex flex-col items-center sm:items-start">

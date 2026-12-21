@@ -11,7 +11,7 @@ export const STORE_CONFIG = {
   brandName: 'PriyoMan',
   tagline: 'Wear Your Confidence',
   subtitle: 'Premium Fashion | Modern Lifestyle · Made from Bangladesh',
-  logoPath: '/assets/aistudio/image_db6ff084.png',
+  logoPath: './assets/aistudio/image_db6ff084.png',
 
   // Paste your Google Apps Script Web App URL here:
   // Example: 'https://script.google.com/macros/s/AKfycb.../exec'

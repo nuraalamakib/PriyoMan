@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ShoppingCart,
   Search,
@@ -46,6 +46,8 @@ import GarmentVisual from './components/GarmentVisual';
 import ProductModal from './components/ProductModal';
 import CartDrawer from './components/CartDrawer';
 import SheetSetupModal from './components/SheetSetupModal';
+import OfflineStatusPopup from './components/OfflineStatusPopup';
+import PWAInstallButton from './components/PWAInstallButton';
 
 type SortOption = 'featured' | 'price_asc' | 'price_desc';
 
@@ -146,6 +148,24 @@ export default function App() {
     return () => {
       active = false;
     };
+  }, []);
+
+  // Silent background refresh triggered automatically when coming back online
+  const handleReconnectSync = useCallback(() => {
+    const url = getActiveAppsScriptUrl();
+    if (!url) return;
+    fetchStoreFromSheet(url)
+      .then((payload) => {
+        setInventoryRows(payload.inventoryRows);
+        setBanners(payload.banners);
+        setOffers(payload.offers || []);
+        setPromoCodes(payload.promoCodes);
+        setRemoteSettings(payload.settings);
+        setDataSource(payload.source);
+      })
+      .catch(() => {
+        // Keep cached data gracefully
+      });
   }, []);
 
   // Private admin access to Sheet Setup modal (hidden from customers):
@@ -640,6 +660,7 @@ export default function App() {
                 ))}
               </div>
               <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="py-1">Contact</a>
+              <PWAInstallButton variant="menu" />
             </div>
           </div>
         )}
@@ -1323,6 +1344,7 @@ export default function App() {
                 >
                   WhatsApp
                 </a>
+                <PWAInstallButton variant="footer" />
               </div>
             </div>
 
@@ -1421,6 +1443,9 @@ export default function App() {
         onSyncUrl={handleSyncFromUrl}
         onResetDefault={handleResetDefault}
       />
+
+      {/* Offline Mode & Reconnect Sweet Popup Notifications */}
+      <OfflineStatusPopup onReconnect={handleReconnectSync} />
     </div>
   );
 }

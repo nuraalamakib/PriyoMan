@@ -11,6 +11,7 @@ interface ZoomableImageProps {
   className?: string;
   lensSize?: number;
   zoomFactor?: number;
+  transitionKey?: string;
 }
 
 export default function ZoomableImage({
@@ -21,6 +22,7 @@ export default function ZoomableImage({
   className = '',
   lensSize = 148,
   zoomFactor = 2.4,
+  transitionKey,
 }: ZoomableImageProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [isPressing, setIsPressing] = useState(false);
@@ -32,6 +34,7 @@ export default function ZoomableImage({
   }, [imageUrl]);
 
   const hasPhoto = Boolean(imageUrl && !imgFailed);
+  const swapKey = transitionKey || `${imageUrl || ''}-${colorHex}`;
 
   const updatePoint = (clientX: number, clientY: number) => {
     const el = containerRef.current;
@@ -49,7 +52,6 @@ export default function ZoomableImage({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    // Only primary button for mouse; all touches allowed
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
     try {
@@ -97,18 +99,20 @@ export default function ZoomableImage({
         isPressing ? 'cursor-none' : 'cursor-zoom-in'
       } ${className}`}
     >
-      {/* Base Garment Image or Fallback Illustration */}
-      {hasPhoto ? (
-        <img
-          src={imageUrl}
-          alt={alt}
-          onError={() => setImgFailed(true)}
-          className="h-full w-full object-cover object-center"
-          draggable={false}
-        />
-      ) : (
-        <GarmentVisual silhouette={silhouette} colorHex={colorHex} alt={alt} />
-      )}
+      {/* Animated Base Garment Image or Fallback Illustration */}
+      <div key={swapKey} className="pm-img-swap h-full w-full">
+        {hasPhoto ? (
+          <img
+            src={imageUrl}
+            alt={alt}
+            onError={() => setImgFailed(true)}
+            className="h-full w-full object-cover object-center"
+            draggable={false}
+          />
+        ) : (
+          <GarmentVisual silhouette={silhouette} colorHex={colorHex} alt={alt} />
+        )}
+      </div>
 
       {/* Press-and-Hold Circular Magnifying Glass Lens */}
       {isPressing && pos.w > 0 && (
@@ -150,10 +154,9 @@ export default function ZoomableImage({
 
       {/* Subtle Hold-to-Zoom Hint Badge (hides cleanly while pressing) */}
       {!isPressing && (
-        <div className="pointer-events-none absolute right-2 bottom-2 z-10 inline-flex items-center gap-1 rounded-full border border-white/80 bg-white/90 px-2 py-1 text-[10px] font-semibold text-[#141D2B] shadow-xs backdrop-blur-xs">
+        <div className="pointer-events-none absolute right-2.5 bottom-2.5 z-10 inline-flex items-center gap-1 rounded-full border border-white/80 bg-white/92 px-2.5 py-1 text-[10px] font-semibold text-[#141D2B] shadow-xs backdrop-blur-xs">
           <ZoomIn className="h-3 w-3 shrink-0 text-[#E26E1F]" />
-          <span className="hidden sm:inline">Hold to Zoom</span>
-          <span className="sm:hidden">Hold</span>
+          <span>Hold to Zoom</span>
         </div>
       )}
     </div>

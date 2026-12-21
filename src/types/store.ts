@@ -173,6 +173,9 @@ export interface OrderSubmission {
 export interface StoreRemoteSettings {
   brandName?: string;
   tagline?: string;
+  tickerItems?: string;
+  aboutTitle?: string;
+  aboutText?: string;
   whatsapp?: string;
   phoneDisplay?: string;
   email?: string;
@@ -186,6 +189,12 @@ export interface StoreRemoteSettings {
   announcement?: string;
   bkashNumber?: string;
   nagadNumber?: string;
+  facebookUrl?: string;
+  instagramUrl?: string;
+  tiktokUrl?: string;
+  youtubeUrl?: string;
+  footerText?: string;
+  copyrightText?: string;
 }
 
 export interface StoreDataPayload {

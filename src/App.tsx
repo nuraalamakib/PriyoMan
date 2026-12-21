@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ShoppingCart,
   Search,
@@ -42,6 +42,7 @@ import {
 import HeroBannerSlider from './components/HeroBannerSlider';
 import OffersShowcase from './components/OffersShowcase';
 import GarmentVisual from './components/GarmentVisual';
+import ZoomableImage from './components/ZoomableImage';
 import ProductModal from './components/ProductModal';
 import CartDrawer from './components/CartDrawer';
 import SheetSetupModal from './components/SheetSetupModal';
@@ -353,14 +354,75 @@ export default function App() {
     }
   };
 
-  const marqueeItems = [
-    'PriyoMan Winter Drop',
-    'Live Google Sheet Stock',
-    'Made from Bangladesh',
-    'Cash on Delivery Nationwide',
-    'Inside Bhairab ৳30 · Outside ৳130',
-    'Bhairab Bazar Display Center',
-  ];
+  const rawTicker = (remoteSettings?.tickerItems ?? STORE_CONFIG.tickerItems).trim();
+  const marqueeItems = useMemo(() => {
+    const parsed = rawTicker
+      .split('|')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return parsed.length > 0
+      ? parsed
+      : STORE_CONFIG.tickerItems
+          .split('|')
+          .map((s) => s.trim())
+          .filter(Boolean);
+  }, [rawTicker]);
+
+  const aboutTitle = remoteSettings?.aboutTitle || STORE_CONFIG.aboutTitle;
+  const aboutText = remoteSettings?.aboutText || STORE_CONFIG.aboutText;
+  const footerText = remoteSettings?.footerText || STORE_CONFIG.footerText;
+  const copyrightText =
+    remoteSettings?.copyrightText || `© ${new Date().getFullYear()} ${brandName}. All rights reserved.`;
+  const facebookUrl = (remoteSettings?.facebookUrl ?? STORE_CONFIG.facebookUrl).trim();
+  const instagramUrl = (remoteSettings?.instagramUrl ?? STORE_CONFIG.instagramUrl).trim();
+  const tiktokUrl = (remoteSettings?.tiktokUrl ?? STORE_CONFIG.tiktokUrl).trim();
+  const youtubeUrl = (remoteSettings?.youtubeUrl ?? STORE_CONFIG.youtubeUrl).trim();
+
+  const socialLinks = [
+    facebookUrl && {
+      label: 'Facebook',
+      href: facebookUrl,
+      icon: (
+        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+          <path d="M13.5 22v-8.2h2.75l.41-3.2H13.5V8.56c0-.93.26-1.56 1.59-1.56h1.7V4.14A22.7 22.7 0 0 0 14.31 4c-2.46 0-4.14 1.5-4.14 4.26v2.34H7.38v3.2h2.79V22h3.33Z" />
+        </svg>
+      ),
+    },
+    instagramUrl && {
+      label: 'Instagram',
+      href: instagramUrl,
+      icon: (
+        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current" strokeWidth="2" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="5" />
+          <circle cx="12" cy="12" r="4" />
+          <circle cx="17.5" cy="6.5" r="1" className="fill-current stroke-none" />
+        </svg>
+      ),
+    },
+    tiktokUrl && {
+      label: 'TikTok',
+      href: tiktokUrl,
+      icon: (
+        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+          <path d="M16.6 5.82A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 0 1-2.59 2.5 2.59 2.59 0 0 1-2.59-2.59 2.59 2.59 0 0 1 3.36-2.47V9.66a5.65 5.65 0 0 0-.77-.05A5.68 5.68 0 0 0 4.18 15.3a5.68 5.68 0 0 0 5.68 5.68 5.68 5.68 0 0 0 5.68-5.68V9.01a7.34 7.34 0 0 0 4.28 1.37V7.3a4.28 4.28 0 0 1-3.22-1.48Z" />
+        </svg>
+      ),
+    },
+    youtubeUrl && {
+      label: 'YouTube',
+      href: youtubeUrl,
+      icon: (
+        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+          <path d="M21.58 7.19a2.51 2.51 0 0 0-1.77-1.77C18.25 5 12 5 12 5s-6.25 0-7.81.42a2.51 2.51 0 0 0-1.77 1.77C2 8.75 2 12 2 12s0 3.25.42 4.81a2.51 2.51 0 0 0 1.77 1.77C5.75 19 12 19 12 19s6.25 0 7.81-.42a2.51 2.51 0 0 0 1.77-1.77C22 15.25 22 12 22 12s0-3.25-.42-4.81ZM10 15V9l5.2 3-5.2 3Z" />
+        </svg>
+      ),
+    },
+    {
+      label: 'WhatsApp',
+      href: `https://wa.me/${whatsappDigits}`,
+      icon: <MessageCircle className="h-4 w-4" />,
+    },
+  ].filter(Boolean) as { label: string; href: string; icon: ReactNode }[];
 
   return (
     <div className="min-h-screen bg-[#F6F7F9] text-[#141D2B]">
@@ -455,12 +517,7 @@ export default function App() {
               )}
             </div>
 
-            <a
-              href="#story"
-              className="transition-colors hover:text-[#141D2B] hover:underline decoration-[#F98636] decoration-2 underline-offset-8 whitespace-nowrap shrink-0"
-            >
-              Story
-            </a>
+
             <a
               href="#contact"
               className="transition-colors hover:text-[#141D2B] hover:underline decoration-[#F98636] decoration-2 underline-offset-8 whitespace-nowrap shrink-0"
@@ -535,7 +592,6 @@ export default function App() {
                   </div>
                 ))}
               </div>
-              <a href="#story" onClick={() => setMobileMenuOpen(false)} className="py-1">Story</a>
               <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="py-1">Contact</a>
               <button
                 type="button"
@@ -794,40 +850,48 @@ export default function App() {
                   key={product.id}
                   className="pm-card-motion flex flex-col overflow-hidden rounded-xl border border-[#E5E9F0] bg-white hover:border-[#CBD5E1] hover:shadow-lg"
                 >
-                  {/* Uniform 4:5 Apparel Aspect Stage */}
-                  <button
-                    type="button"
+                  {/* Uniform 4:5 Apparel Aspect Stage with Magnifying-Glass Zoom */}
+                  <div
+                    role="button"
+                    tabIndex={0}
                     onClick={() => setActiveProduct(product)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setActiveProduct(product);
+                      }
+                    }}
                     className="group relative aspect-[4/5] w-full overflow-hidden bg-[#ECEFF3] text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F98636]"
                   >
-                    <GarmentVisual
+                    <ZoomableImage
                       silhouette={product.silhouette}
                       colorHex={cardHex}
                       imageUrl={cardImg}
                       alt={`${product.name} in ${activeColor?.color || ''}`}
-                      className="transition-transform duration-500 group-hover:scale-[1.04]"
+                      compactCard
+                      lensSize={124}
+                      zoomFactor={2.2}
                     />
                     {product.badge && (
-                      <span className="absolute top-3 left-3 text-[11px] font-semibold tracking-wide text-[#141D2B]/85">
+                      <span className="pointer-events-none absolute top-3 left-3 z-10 rounded bg-white/90 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-[#141D2B]">
                         {product.badge}
                       </span>
                     )}
                     {product.totalStock <= 0 && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-white/60 text-xs font-bold tracking-wide text-[#141D2B]">
+                      <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-white/60 text-xs font-bold tracking-wide text-[#141D2B]">
                         Out of Stock
                       </div>
                     )}
-                  </button>
+                  </div>
 
                   {/* Product Details */}
                   <div className="flex flex-1 flex-col p-5">
                     <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-[#6B778C]">
-                      <span>
+                      <span className="truncate">
                         {product.subcategory}
-                        {product.gsm ? ` · ${product.gsm}` : ''}
                       </span>
                       <span
-                        className={`tabular-nums ${
+                        className={`shrink-0 tabular-nums ${
                           product.totalStock === 0
                             ? 'text-red-600'
                             : product.totalStock <= 5
@@ -838,6 +902,15 @@ export default function App() {
                         {product.totalStock === 0 ? 'Sold out' : `${product.totalStock} in stock`}
                       </span>
                     </div>
+                    {(product.fabric || product.gsm) && (
+                      <div className="mt-1 truncate text-[11px] text-[#526075]">
+                        {product.fabric}
+                        {product.fabric && product.gsm ? ' · ' : ''}
+                        {product.gsm && (
+                          <span className="font-mono font-semibold text-[#141D2B]">{product.gsm}</span>
+                        )}
+                      </div>
+                    )}
 
                     <button
                       type="button"
@@ -996,27 +1069,11 @@ export default function App() {
               className="mt-2 font-display text-3xl font-bold tracking-tight text-[#141D2B] sm:text-4xl"
               style={{ textWrap: 'balance' }}
             >
-              Crafted for everyday confidence, straight from Bangladesh.
+              {aboutTitle}
             </h2>
             <p className="mt-4 text-[15px] leading-relaxed text-[#465468]">
-              PriyoMan brings together durable heavyweight fleece, enzyme-washed cotton tees, and tailored modern essentials. Every product, color, size, stock count, and order flows cleanly through one free Google Sheet.
+              {aboutText}
             </p>
-            <div className="mt-8 grid grid-cols-3 gap-6 border-t border-[#E5E9F0] pt-6">
-              <div>
-                <div className="font-display text-2xl font-bold text-[#141D2B] tabular-nums">5.3K+</div>
-                <div className="mt-0.5 text-xs text-[#526075]">Followers</div>
-              </div>
-              <div>
-                <div className="font-display text-2xl font-bold text-[#141D2B] tabular-nums">100%</div>
-                <div className="mt-0.5 text-xs text-[#526075]">Recommend</div>
-              </div>
-              <div>
-                <div className="font-display text-2xl font-bold text-[#141D2B] tabular-nums">
-                  {inventoryRows.reduce((s, r) => s + r.stock, 0)}
-                </div>
-                <div className="mt-0.5 text-xs text-[#526075]">Units in stock</div>
-              </div>
-            </div>
           </div>
 
           <div
@@ -1070,38 +1127,74 @@ export default function App() {
         </div>
       </section>
 
-      {/* Clean Footer */}
-      <footer className="border-t border-[#E5E9F0] bg-[#F6F7F9]">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-8 text-xs text-[#526075] sm:flex-row sm:items-center sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2.5">
-            <img
-              src={STORE_CONFIG.logoPath}
-              alt={brandName}
-              className="h-6 w-6 rounded object-cover"
-            />
-            <span>
-              © {new Date().getFullYear()} {brandName} · TikTok: {STORE_CONFIG.tiktokHandle}
-            </span>
+      {/* Sheet-Editable Professional Footer with Social Links & Centered Copyright */}
+      <footer className="border-t border-[#E5E9F0] bg-[#0E1520] text-[#CBD5E1]">
+        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 gap-8 text-center sm:grid-cols-3 sm:text-left">
+            {/* Brand Column */}
+            <div className="flex flex-col items-center sm:items-start">
+              <a href="#top" className="flex items-center gap-2.5 font-display text-lg font-bold text-white">
+                <img
+                  src={STORE_CONFIG.logoPath}
+                  alt={brandName}
+                  className="h-8 w-8 rounded-md object-cover"
+                />
+                <span>{brandName}</span>
+              </a>
+              <p className="mt-3 max-w-xs text-xs leading-relaxed text-[#94A3B8]">
+                {footerText}
+              </p>
+            </div>
+
+            {/* Quick Links Column */}
+            <div className="flex flex-col items-center sm:items-center">
+              <div className="text-xs font-semibold uppercase tracking-wider text-white">Quick Links</div>
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs">
+                <a href="#shop" className="transition-colors hover:text-[#F98636]">Shop</a>
+                <a href="#contact" className="transition-colors hover:text-[#F98636]">Contact</a>
+                <a
+                  href={`https://wa.me/${whatsappDigits}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="transition-colors hover:text-[#F98636]"
+                >
+                  WhatsApp
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setSetupOpen(true)}
+                  className="font-semibold text-[#F98636] transition-colors hover:text-white"
+                >
+                  Sheet Setup &amp; Guide
+                </button>
+              </div>
+            </div>
+
+            {/* Social Media Column */}
+            <div className="flex flex-col items-center sm:items-end">
+              <div className="text-xs font-semibold uppercase tracking-wider text-white">Follow Us</div>
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5 sm:justify-end">
+                {socialLinks.map((social) => (
+                  <a
+                    key={social.label}
+                    href={social.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={social.label}
+                    title={social.label}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white transition-all hover:-translate-y-0.5 hover:border-[#F98636] hover:bg-[#F98636] hover:text-[#0E1520]"
+                  >
+                    {social.icon}
+                  </a>
+                ))}
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-5">
-            <a href="#shop" className="hover:text-[#141D2B]">Shop</a>
-            <a href="#story" className="hover:text-[#141D2B]">Story</a>
-            <a
-              href={`https://wa.me/${whatsappDigits}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-[#141D2B]"
-            >
-              WhatsApp
-            </a>
-            <button
-              type="button"
-              onClick={() => setSetupOpen(true)}
-              className="font-semibold text-[#E26E1F] hover:text-[#141D2B]"
-            >
-              Sheet Setup &amp; Guide
-            </button>
+          <div className="mt-10 border-t border-white/10 pt-6 text-center">
+            <p className="text-xs font-medium tracking-wide text-[#94A3B8]">
+              {copyrightText}
+            </p>
           </div>
         </div>
       </footer>

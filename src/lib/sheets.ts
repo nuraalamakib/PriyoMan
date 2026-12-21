@@ -669,6 +669,9 @@ export async function fetchStoreFromSheet(overrideUrl?: string): Promise<StoreDa
     ? {
         brandName: (pickField(rawSettings, 'brandName') as string) || undefined,
         tagline: (pickField(rawSettings, 'tagline') as string) || undefined,
+        tickerItems: (pickField(rawSettings, 'tickerItems', 'marqueeText', 'ticker') as string) || undefined,
+        aboutTitle: (pickField(rawSettings, 'aboutTitle') as string) || undefined,
+        aboutText: (pickField(rawSettings, 'aboutText', 'aboutDescription') as string) || undefined,
         whatsapp: pickField(rawSettings, 'whatsapp')
           ? String(pickField(rawSettings, 'whatsapp'))
           : undefined,
@@ -691,6 +694,12 @@ export async function fetchStoreFromSheet(overrideUrl?: string): Promise<StoreDa
         nagadNumber: pickField(rawSettings, 'nagadNumber')
           ? String(pickField(rawSettings, 'nagadNumber'))
           : undefined,
+        facebookUrl: (pickField(rawSettings, 'facebookUrl', 'facebook') as string) || undefined,
+        instagramUrl: (pickField(rawSettings, 'instagramUrl', 'instagram') as string) || undefined,
+        tiktokUrl: (pickField(rawSettings, 'tiktokUrl', 'tiktok') as string) || undefined,
+        youtubeUrl: (pickField(rawSettings, 'youtubeUrl', 'youtube') as string) || undefined,
+        footerText: (pickField(rawSettings, 'footerText') as string) || undefined,
+        copyrightText: (pickField(rawSettings, 'copyrightText', 'copyright') as string) || undefined,
       }
     : undefined;
 
@@ -969,6 +978,7 @@ export function generateInventoryCSV(): string {
     'Category (ক্যাটাগরি - অটো বাটন হবে)',
     'Subcategory (সাব-ক্যাটাগরি)',
     'Color (রঙের নাম)',
+    'ColorHex (কালার কোড #000000)',
     'S (স্টক)',
     'M (স্টক)',
     'L (স্টক)',
@@ -1005,6 +1015,7 @@ export function generateInventoryCSV(): string {
       meta.category,
       meta.subcategory,
       meta.color,
+      meta.colorHex,
       stocks['S'] ?? '',
       stocks['M'] ?? '',
       stocks['L'] ?? '',
@@ -1355,9 +1366,9 @@ function applyEasyDropdowns_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var boolRule = SpreadsheetApp.newDataValidation().requireValueInList(['TRUE','FALSE'], true).build();
 
-  // Inventory easy dropdowns (for the new 22-column easy Color-Row layout)
+  // Inventory easy dropdowns (23-column easy Color-Row layout with ColorHex in E)
   var inv = ss.getSheetByName('Inventory');
-  if (inv && inv.getLastColumn() >= 20) {
+  if (inv && inv.getLastColumn() >= 21) {
     var catRule = SpreadsheetApp.newDataValidation()
       .requireValueInList(['Winter Collection','T-Shirts','Bottoms','Accessories','Panjabi','Shirts'], true)
       .setAllowInvalid(true).build();
@@ -1379,12 +1390,12 @@ function applyEasyDropdowns_() {
     inv.getRange('B2:B500').setDataValidation(catRule);
     inv.getRange('C2:C500').setDataValidation(subRule);
     inv.getRange('D2:D500').setDataValidation(colorRule);
-    inv.getRange('P2:P500').setDataValidation(gsmRule);
-    inv.getRange('Q2:Q500').setDataValidation(silRule);
-    inv.getRange('R2:R500').setDataValidation(boolRule);
-    inv.getRange('S2:S500').setDataValidation(badgeRule);
-    inv.getRange('T2:T500').setDataValidation(boolRule);
-    inv.getRange('A1:V1').setWrap(true);
+    inv.getRange('Q2:Q500').setDataValidation(gsmRule);
+    inv.getRange('R2:R500').setDataValidation(silRule);
+    inv.getRange('S2:S500').setDataValidation(boolRule);
+    inv.getRange('T2:T500').setDataValidation(badgeRule);
+    inv.getRange('U2:U500').setDataValidation(boolRule);
+    inv.getRange('A1:W1').setWrap(true);
     inv.setRowHeight(1, 44);
   }
 
@@ -1434,6 +1445,7 @@ function setupPriyoManSheet() {
       'Category (ক্যাটাগরি - অটো বাটন হবে)',
       'Subcategory (সাব-ক্যাটাগরি)',
       'Color (রঙের নাম)',
+      'ColorHex (কালার কোড #000000)',
       'S (স্টক)',
       'M (স্টক)',
       'L (স্টক)',
@@ -1455,26 +1467,26 @@ function setupPriyoManSheet() {
     ]);
     // Example: 3 colors of ONE Drop Shoulder Tee in just 3 easy rows!
     inv.appendRow([
-      'Core Drop Shoulder Tee','T-Shirts','Drop Shoulder','Jet Black',
+      'Core Drop Shoulder Tee','T-Shirts','Drop Shoulder','Jet Black','#1A1C20',
       '',5,10,4,0,'',340,690,850,'','100% Combed Single Jersey','220 GSM',
       'dropshoulder','TRUE','New Drop','TRUE','Boxy drop shoulder tee with thick ribbed collar.',''
     ]);
     inv.appendRow([
-      'Core Drop Shoulder Tee','T-Shirts','Drop Shoulder','Chalk White',
+      'Core Drop Shoulder Tee','T-Shirts','Drop Shoulder','Chalk White','#F1F3F5',
       '',8,12,6,2,'',340,690,850,'','100% Combed Single Jersey','220 GSM',
       'dropshoulder','TRUE','New Drop','TRUE','Boxy drop shoulder tee with thick ribbed collar.',''
     ]);
     inv.appendRow([
-      'Core Drop Shoulder Tee','T-Shirts','Drop Shoulder','Midnight Navy',
+      'Core Drop Shoulder Tee','T-Shirts','Drop Shoulder','Midnight Navy','#192334',
       '',4,9,0,3,'',340,690,850,'','100% Combed Single Jersey','220 GSM',
       'dropshoulder','TRUE','New Drop','TRUE','Boxy drop shoulder tee with thick ribbed collar.',''
     ]);
     inv.appendRow([
-      'Signature Fleece Hoodie','Winter Collection','Heavyweight Hoodies','Espresso Brown',
+      'Signature Fleece Hoodie','Winter Collection','Heavyweight Hoodies','Espresso Brown','#4A2E25',
       '',4,9,2,0,'',980,1650,1950,'','100% Cotton Brushed Fleece','380 GSM',
       'hoodie','TRUE','Bestseller','TRUE','Heavyweight brushed fleece hoodie for winter.',''
     ]);
-    inv.getRange('A1:V1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
+    inv.getRange('A1:W1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
     inv.setFrozenRows(1);
     inv.setFrozenColumns(1);
   }
@@ -1592,6 +1604,15 @@ function setupPriyoManSheet() {
     settings.appendRow(['bkashNumber','01604340801']);
     settings.appendRow(['nagadNumber','01604340801']);
     settings.appendRow(['announcement','Winter Hoodie Drop · Inside Bhairab ৳30 · Outside ৳130 · Free delivery over ৳2,500']);
+    settings.appendRow(['tickerItems','PriyoMan Winter Drop | Live Google Sheet Stock | Made from Bangladesh | Cash on Delivery Nationwide | Inside Bhairab ৳30 · Outside ৳130 | Bhairab Bazar Display Center']);
+    settings.appendRow(['aboutTitle','Crafted for everyday confidence, straight from Bangladesh.']);
+    settings.appendRow(['aboutText','PriyoMan brings together durable heavyweight fleece, enzyme-washed cotton tees, and tailored modern essentials designed for lasting comfort and style.']);
+    settings.appendRow(['facebookUrl','']);
+    settings.appendRow(['instagramUrl','']);
+    settings.appendRow(['tiktokUrl','https://www.tiktok.com/@priyoman.brand']);
+    settings.appendRow(['youtubeUrl','']);
+    settings.appendRow(['footerText','Wear Your Confidence · Quality everyday essentials crafted in Bangladesh.']);
+    settings.appendRow(['copyrightText','© 2026 PriyoMan. All rights reserved.']);
     settings.getRange('A1:B1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF');
     settings.setFrozenRows(1);
   }
@@ -1612,8 +1633,8 @@ function setupPriyoManSheet() {
     ['Gross Profit (মোট লাভ)', '=SUM(Orders!R2:R)'],
     ['Total Business Expenses (ব্যবসার খরচ)', '=SUM(Expenses!D2:D)'],
     ['NET PROFIT (খরচ বাদে আসল লাভ)', '=B8-B9'],
-    ['Total Stock Units Left (মোট স্টক পিস)', '=SUM(Inventory!E2:J500)'],
-    ['Stock Value (স্টকের কেনা মূল্য)', '=SUMPRODUCT((Inventory!E2:E500+Inventory!F2:F500+Inventory!G2:G500+Inventory!H2:H500+Inventory!I2:I500+Inventory!J2:J500), Inventory!K2:K500)'],
+    ['Total Stock Units Left (মোট স্টক পিস)', '=SUM(Inventory!F2:K500)'],
+    ['Stock Value (স্টকের কেনা মূল্য)', '=SUMPRODUCT((Inventory!F2:F500+Inventory!G2:G500+Inventory!H2:H500+Inventory!I2:I500+Inventory!J2:J500+Inventory!K2:K500), Inventory!L2:L500)'],
     ['Active Flash Offers (চালু অফার)', '=COUNTIF(Offers!A2:A100,"TRUE")']
   ]);
   dash.getRange('B6:B10').setNumberFormat('#,##0');

@@ -33,6 +33,21 @@ export const STORE_CONFIG = {
 
   // Announcement bar text (overridable from Google Sheet "Settings" tab)
   announcement: 'Winter Hoodie Drop · Inside Bhairab ৳30 · Outside ৳130 · Free delivery over ৳2,500',
+
+  // Floating ticker strip under Hero Banner (separate items with | )
+  tickerItems:
+    'PriyoMan Winter Drop | Live Google Sheet Stock | Made from Bangladesh | Cash on Delivery Nationwide | Inside Bhairab ৳30 · Outside ৳130 | Bhairab Bazar Display Center',
+
+  // About & Footer content (all overridable from Google Sheet "Settings" tab)
+  aboutTitle: 'Crafted for everyday confidence, straight from Bangladesh.',
+  aboutText:
+    'PriyoMan brings together durable heavyweight fleece, enzyme-washed cotton tees, and tailored modern essentials designed for lasting comfort and style.',
+  facebookUrl: '',
+  instagramUrl: '',
+  tiktokUrl: 'https://www.tiktok.com/@priyoman.brand',
+  youtubeUrl: '',
+  footerText: 'Wear Your Confidence · Quality everyday essentials crafted in Bangladesh.',
+  copyrightText: `© ${new Date().getFullYear()} PriyoMan. All rights reserved.`,
 };
 
 export const LOCAL_STORAGE_KEYS = {

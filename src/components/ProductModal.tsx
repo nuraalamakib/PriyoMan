@@ -4,7 +4,7 @@ import { Product, ProductVariant } from '../types/store';
 import { formatBDT } from '../lib/sheets';
 import { STORE_CONFIG } from '../config';
 import { playSelectSound } from '../lib/sounds';
-import GarmentVisual from './GarmentVisual';
+import ZoomableImage from './ZoomableImage';
 
 interface ProductModalProps {
   product: Product | null;
@@ -111,19 +111,17 @@ export default function ProductModal({
           <X className="h-4.5 w-4.5" />
         </button>
 
-        {/* Left: Product Image Stage */}
+        {/* Left: Product Image Stage with Magnifying-Glass Zoom */}
         <div className="relative aspect-[4/4] w-full bg-[#ECEFF3] sm:aspect-auto sm:min-h-[500px]">
-          <GarmentVisual
+          <ZoomableImage
             silhouette={product.silhouette}
             colorHex={activeColorObj?.colorHex || '#192334'}
             imageUrl={displayImage}
             alt={`${product.name} in ${activeColorObj?.color || ''}`}
+            showToggleButton
+            lensSize={156}
+            zoomFactor={2.4}
           />
-          {product.gsm && (
-            <div className="absolute bottom-3 left-3 rounded-md bg-white/92 px-2.5 py-1 font-mono text-[11px] font-medium text-[#141D2B]">
-              {product.gsm}
-            </div>
-          )}
         </div>
 
         {/* Right: Contiguous Purchase Module */}
@@ -160,8 +158,23 @@ export default function ProductModal({
 
           <p className="mt-3 text-sm leading-relaxed text-[#465468]">{product.description}</p>
 
-          <div className="mt-2.5 text-xs text-[#526075]">
-            Fabric: <span className="font-medium text-[#141D2B]">{product.fabric}</span>
+          <div className="mt-3 grid grid-cols-2 gap-2.5 rounded-xl border border-[#E5E9F0] bg-[#F8FAFC] p-3 text-xs">
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B778C]">
+                Fabric
+              </div>
+              <div className="mt-0.5 font-semibold text-[#141D2B]">
+                {product.fabric || 'Premium Cotton'}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B778C]">
+                GSM (Weight)
+              </div>
+              <div className="mt-0.5 font-mono font-semibold text-[#141D2B]">
+                {product.gsm || 'Standard'}
+              </div>
+            </div>
           </div>
 
           {/* Color Swatches */}

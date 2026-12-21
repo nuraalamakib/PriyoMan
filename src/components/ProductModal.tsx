@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { X, ShoppingBag, MessageCircle, Check, Minus, Plus, Zap } from 'lucide-react';
+import { X, ShoppingCart, MessageCircle, Check, Minus, Plus, Zap } from 'lucide-react';
 import { Product, ProductVariant } from '../types/store';
 import { formatBDT } from '../lib/sheets';
 import { STORE_CONFIG } from '../config';
@@ -277,12 +277,12 @@ export default function ProductModal({
           </div>
 
           {/* Premium Animated Add to Cart + Buy Now Action Buttons */}
-          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="mt-4 grid grid-cols-2 gap-2.5">
             <button
               type="button"
               disabled={stock <= 0}
               onClick={handleAdd}
-              className={`pm-btn-shine flex h-12 items-center justify-center gap-2 rounded-lg border px-4 text-xs font-bold tracking-wide whitespace-nowrap shrink-0 ${
+              className={`pm-btn-shine flex h-11 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold tracking-wide whitespace-nowrap shrink-0 sm:h-12 sm:gap-2 sm:px-4 ${
                 added
                   ? 'border-emerald-600 bg-emerald-600 text-white'
                   : stock <= 0
@@ -296,7 +296,7 @@ export default function ProductModal({
                 </>
               ) : (
                 <>
-                  <ShoppingBag className="h-4 w-4" /> Add to Cart
+                  <ShoppingCart className="h-4 w-4" /> Add to Cart
                 </>
               )}
             </button>
@@ -305,14 +305,14 @@ export default function ProductModal({
               type="button"
               disabled={stock <= 0}
               onClick={handleBuyNow}
-              className={`pm-btn-shine flex h-12 items-center justify-center gap-2 rounded-lg px-4 text-xs font-bold tracking-wide whitespace-nowrap shrink-0 shadow-sm ${
+              className={`pm-btn-shine flex h-11 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-bold tracking-wide whitespace-nowrap shrink-0 shadow-sm sm:h-12 sm:gap-2 sm:px-4 ${
                 stock <= 0
                   ? 'cursor-not-allowed bg-slate-200 text-slate-500'
                   : 'bg-[#F98636] text-[#0E1520] hover:bg-[#E26E1F] hover:text-white'
               }`}
             >
-              <Zap className="h-4 w-4" />
-              Buy Now · {formatBDT(price * qty)}
+              <Zap className="h-4 w-4 shrink-0" />
+              <span>Buy Now</span>
             </button>
           </div>
 

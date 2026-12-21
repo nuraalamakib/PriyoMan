@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ShoppingBag,
+  ShoppingCart,
   Search,
   ChevronDown,
   Menu,
@@ -279,7 +279,7 @@ export default function App() {
       setBagBump(false);
       window.setTimeout(() => setBagBump(true), 10);
       window.setTimeout(() => setBagBump(false), 400);
-      showToast(`Added ${product.name} (${variant.size}) to bag`);
+      showToast(`Added ${product.name} (${variant.size}) to cart`);
     }
     return true;
   };
@@ -332,8 +332,8 @@ export default function App() {
   const contactEmail = remoteSettings?.email || STORE_CONFIG.email;
   const announcementText = remoteSettings?.announcement || STORE_CONFIG.announcement;
   const deliveryFees = {
-    inside: remoteSettings?.insideDhakaFee ?? STORE_CONFIG.insideDhakaFee,
-    outside: remoteSettings?.outsideDhakaFee ?? STORE_CONFIG.outsideDhakaFee,
+    inside: remoteSettings?.insideBhairabFee ?? STORE_CONFIG.insideBhairabFee,
+    outside: remoteSettings?.outsideBhairabFee ?? STORE_CONFIG.outsideBhairabFee,
     freeThreshold: remoteSettings?.freeShipThreshold ?? STORE_CONFIG.freeDeliveryThreshold,
   };
 
@@ -352,7 +352,7 @@ export default function App() {
     'Live Google Sheet Stock',
     'Made from Bangladesh',
     'Cash on Delivery Nationwide',
-    'Promo Code: PRIYO10',
+    'Inside Bhairab ৳30 · Outside ৳130',
     'Bhairab Bazar Display Center',
   ];
 
@@ -375,7 +375,7 @@ export default function App() {
 
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-40 border-b border-[#E5E9F0] bg-white/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-3.5 sm:gap-8 sm:px-6 lg:px-8">
           {/* Zone 1: Wordmark */}
           <a
             href="#top"
@@ -463,7 +463,7 @@ export default function App() {
             </a>
           </nav>
 
-          {/* Zone 3: Single Primary Action */}
+          {/* Zone 3: Single Primary Action (Animated Glitch Cart) */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -472,12 +472,13 @@ export default function App() {
                 setCartInitialStep('bag');
                 setCartOpen(true);
               }}
-              className={`group pm-btn-shine inline-flex h-10 items-center gap-2 rounded-lg bg-[#141D2B] px-4 text-xs font-semibold text-white hover:bg-[#F98636] hover:text-[#0E1520] whitespace-nowrap shrink-0 ${
+              aria-label={`Open cart (${bagCount} items)`}
+              className={`group pm-btn-shine pm-cart-glitch-btn inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#141D2B] px-3 text-xs font-semibold text-white hover:bg-[#F98636] hover:text-[#0E1520] whitespace-nowrap shrink-0 sm:gap-2 sm:px-4 ${
                 bagBump ? 'pm-bag-bump' : ''
               }`}
             >
-              <ShoppingBag className="h-4 w-4" />
-              <span>Bag</span>
+              <ShoppingCart className="pm-cart-glitch-icon h-4 w-4 text-[#F98636] group-hover:text-[#0E1520]" />
+              <span className="pm-cart-glitch-icon">Cart</span>
               {bagCount > 0 && (
                 <span className="font-mono tabular-nums text-[#F98636] group-hover:text-[#0E1520]">
                   ({bagCount})
@@ -915,7 +916,7 @@ export default function App() {
                               }
                               className="pm-btn-shine inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#141D2B] px-2.5 text-[11px] font-semibold text-white hover:bg-[#233047] disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap shrink-0"
                             >
-                              <ShoppingBag className="h-3.5 w-3.5" />
+                              <ShoppingCart className="h-3.5 w-3.5" />
                               Add to Cart
                             </button>
                             <button
@@ -951,7 +952,7 @@ export default function App() {
               <div>
                 <div className="font-display text-sm font-bold text-[#141D2B]">Nationwide Delivery</div>
                 <p className="mt-0.5 text-xs text-[#526075]">
-                  Free delivery over {formatBDT(deliveryFees.freeThreshold)} · COD all over Bangladesh
+                  Inside Bhairab {formatBDT(deliveryFees.inside)} · Outside {formatBDT(deliveryFees.outside)} · Free over {formatBDT(deliveryFees.freeThreshold)}
                 </p>
               </div>
             </div>

@@ -279,12 +279,12 @@ function setupPriyoManSheet() {
     settings.appendRow(['phoneDisplay','+880 1604-340801']);
     settings.appendRow(['email','priyomanfashionbrand21@gmail.com']);
     settings.appendRow(['address','Rahim Mansion, Ground Floor, Ideal School Road, Bhairab Bazar, Bangladesh']);
-    settings.appendRow(['insideDhakaFee',70]);
-    settings.appendRow(['outsideDhakaFee',130]);
+    settings.appendRow(['insideBhairabFee',30]);
+    settings.appendRow(['outsideBhairabFee',130]);
     settings.appendRow(['freeShipThreshold',2500]);
     settings.appendRow(['bkashNumber','01604340801']);
     settings.appendRow(['nagadNumber','01604340801']);
-    settings.appendRow(['announcement','Winter Hoodie Drop — Use code PRIYO10 for 10% off · Free delivery over ৳2,500']);
+    settings.appendRow(['announcement','Winter Hoodie Drop · Inside Bhairab ৳30 · Outside ৳130 · Free delivery over ৳2,500']);
     settings.getRange('A1:B1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF');
     settings.setFrozenRows(1);
   }

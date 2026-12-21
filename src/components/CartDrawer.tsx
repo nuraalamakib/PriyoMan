@@ -8,7 +8,7 @@ import {
   CheckCircle2,
   MessageCircle,
   ArrowLeft,
-  ShoppingBag,
+  ShoppingCart,
   Check,
   ShieldCheck,
 } from 'lucide-react';
@@ -17,7 +17,7 @@ import { buildWhatsAppOrderUrl, calculateTotals, formatBDT, submitOrderToSheet }
 import { STORE_CONFIG } from '../config';
 import { BANGLADESH_DIVISIONS } from '../data/bangladeshLocations';
 import { playErrorSound, playOrderSuccessSound, playSelectSound } from '../lib/sounds';
-import { BdFlagIcon, BkashLogoIcon, CodIcon, NagadLogoIcon } from './PaymentIcons';
+import { BdFlagIcon } from './PaymentIcons';
 import GarmentVisual from './GarmentVisual';
 
 interface CartDrawerProps {
@@ -64,6 +64,7 @@ export default function CartDrawer({
   const [division, setDivision] = useState('');
   const [district, setDistrict] = useState('');
   const [area, setArea] = useState('');
+  const [deliveryZone, setDeliveryZone] = useState<DeliveryZone>('outside_bhairab');
   const [paymentMethod, setPaymentMethod] = useState<'COD' | 'bKash' | 'Nagad'>('COD');
   const [trxId, setTrxId] = useState('');
   const [note, setNote] = useState('');
@@ -91,9 +92,14 @@ export default function CartDrawer({
     [selectedDivisionObj, district]
   );
 
-  // Automatically determine Inside Dhaka vs Outside Dhaka from selected District
-  const deliveryZone: DeliveryZone =
-    district === 'Dhaka' ? 'inside_dhaka' : 'outside_dhaka';
+  // Auto-detect Inside Bhairab when area is Bhairab
+  useEffect(() => {
+    if (area.toLowerCase().includes('bhairab')) {
+      setDeliveryZone('inside_bhairab');
+    } else if (district && district !== 'Kishoreganj') {
+      setDeliveryZone('outside_bhairab');
+    }
+  }, [area, district]);
 
   if (!open) return null;
 
@@ -116,12 +122,12 @@ export default function CartDrawer({
     const match = promoCodes.find((p) => p.code.toUpperCase() === code && p.active);
     if (!match) {
       playErrorSound();
-      setPromoError('Invalid or expired promo code.');
+      setPromoError('Invalid or expired code.');
       return;
     }
     if (subtotal < match.minOrder) {
       playErrorSound();
-      setPromoError(`Minimum order ${formatBDT(match.minOrder)} required for ${match.code}.`);
+      setPromoError(`Minimum order ${formatBDT(match.minOrder)} required.`);
       return;
     }
     playSelectSound();
@@ -216,7 +222,7 @@ export default function CartDrawer({
       className="fixed inset-0 z-50 flex justify-end bg-[#0E1520]/60"
       role="dialog"
       aria-modal="true"
-      aria-label={step === 'checkout' ? 'Checkout' : 'Shopping Bag'}
+      aria-label={step === 'checkout' ? 'Checkout' : 'Shopping Cart'}
       onClick={resetAndClose}
     >
       <div
@@ -224,7 +230,7 @@ export default function CartDrawer({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-white px-5 py-4">
+        <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-white px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2.5">
             {step === 'checkout' && (
               <button
@@ -233,7 +239,7 @@ export default function CartDrawer({
                   playSelectSound();
                   setStep('bag');
                 }}
-                aria-label="Back to bag"
+                aria-label="Back to cart"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#141D2B] hover:bg-[#F1F4F8]"
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -241,7 +247,7 @@ export default function CartDrawer({
             )}
             <h2 className="font-display text-lg font-bold text-[#141D2B]">
               {step === 'bag'
-                ? `Your Bag (${items.reduce((s, i) => s + i.quantity, 0)})`
+                ? `Your Cart (${items.reduce((s, i) => s + i.quantity, 0)})`
                 : step === 'checkout'
                   ? 'Checkout'
                   : 'Order Confirmed'}
@@ -288,12 +294,14 @@ export default function CartDrawer({
                 </div>
                 {confirmedOrder.discount > 0 && (
                   <div className="flex justify-between text-emerald-700">
-                    <span>Promo ({confirmedOrder.promoCode})</span>
+                    <span>Discount</span>
                     <span className="font-mono tabular-nums">-{formatBDT(confirmedOrder.discount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-[#526075]">
-                  <span>Delivery</span>
+                  <span>
+                    Delivery ({confirmedOrder.deliveryZone === 'inside_bhairab' ? 'Inside Bhairab' : 'Outside Bhairab'})
+                  </span>
                   <span className="font-mono tabular-nums text-[#141D2B]">
                     {confirmedOrder.deliveryFee === 0 ? 'Free' : formatBDT(confirmedOrder.deliveryFee)}
                   </span>
@@ -337,7 +345,7 @@ export default function CartDrawer({
                       onClick={() => setStep('bag')}
                       className="text-[#E26E1F] hover:underline"
                     >
-                      Edit bag
+                      Edit cart
                     </button>
                   </div>
                   <div className="mt-2 max-h-24 space-y-1.5 overflow-y-auto">
@@ -487,26 +495,55 @@ export default function CartDrawer({
                   </select>
                 </div>
 
-                {district && (
-                  <div className="flex items-center justify-between rounded-lg bg-[#F6F7F9] px-3 py-2 text-xs text-[#465468]">
-                    <span>
-                      Delivery zone:{' '}
-                      <strong className="text-[#141D2B]">
-                        {deliveryZone === 'inside_dhaka' ? 'Inside Dhaka' : 'Outside Dhaka'}
-                      </strong>
-                    </span>
-                    <span className="font-mono font-semibold text-[#141D2B]">
-                      {deliveryFee === 0 ? 'Free' : formatBDT(deliveryFee)}
-                    </span>
+                {/* Delivery Charge Selector: Inside Bhairab ৳30 / Outside Bhairab ৳130 */}
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#141D2B]">
+                    Delivery Area <span className="text-red-500">*</span>
+                  </label>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSelectSound();
+                        setDeliveryZone('inside_bhairab');
+                      }}
+                      className={`flex flex-col items-start rounded-xl border px-3 py-2.5 text-left transition-all active:scale-[0.98] ${
+                        deliveryZone === 'inside_bhairab'
+                          ? 'border-[#141D2B] bg-[#F8FAFC] ring-2 ring-[#141D2B]/10'
+                          : 'border-[#E2E8F0] bg-white hover:border-[#94A3B8]'
+                      }`}
+                    >
+                      <span className="text-[11px] font-bold text-[#141D2B]">Inside Bhairab</span>
+                      <span className="mt-0.5 font-mono text-xs font-semibold text-[#E26E1F]">
+                        {formatBDT(fees?.inside ?? STORE_CONFIG.insideBhairabFee)}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playSelectSound();
+                        setDeliveryZone('outside_bhairab');
+                      }}
+                      className={`flex flex-col items-start rounded-xl border px-3 py-2.5 text-left transition-all active:scale-[0.98] ${
+                        deliveryZone === 'outside_bhairab'
+                          ? 'border-[#141D2B] bg-[#F8FAFC] ring-2 ring-[#141D2B]/10'
+                          : 'border-[#E2E8F0] bg-white hover:border-[#94A3B8]'
+                      }`}
+                    >
+                      <span className="text-[11px] font-bold text-[#141D2B]">Outside Bhairab</span>
+                      <span className="mt-0.5 font-mono text-xs font-semibold text-[#E26E1F]">
+                        {formatBDT(fees?.outside ?? STORE_CONFIG.outsideBhairabFee)}
+                      </span>
+                    </button>
                   </div>
-                )}
+                </div>
               </div>
 
-              {/* Card 3: Payment (Cash on Delivery, bKash, Nagad with Crisp Brand Icons!) */}
+              {/* Card 3: Payment (Clean Typography-Only Buttons for COD, bKash, Nagad) */}
               <div className="rounded-xl border border-[#E5E9F0] bg-white p-4 shadow-2xs">
                 <h3 className="font-display text-sm font-bold text-[#141D2B]">Payment</h3>
 
-                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <div className="mt-3 grid grid-cols-3 gap-2">
                   {/* Cash on Delivery */}
                   <button
                     type="button"
@@ -514,63 +551,56 @@ export default function CartDrawer({
                       playSelectSound();
                       setPaymentMethod('COD');
                     }}
-                    className={`relative flex flex-col items-start justify-between gap-2 rounded-xl border p-3 text-left transition-all duration-200 active:scale-[0.97] ${
+                    className={`relative flex h-12 items-center justify-center gap-1 rounded-xl border px-2 text-center transition-all duration-200 active:scale-[0.96] ${
                       paymentMethod === 'COD'
-                        ? 'border-[#141D2B] bg-[#F8FAFC] ring-2 ring-[#141D2B]/10 shadow-xs'
-                        : 'border-[#E2E8F0] bg-white hover:border-[#94A3B8]'
+                        ? 'border-[#141D2B] bg-[#141D2B] text-white shadow-xs'
+                        : 'border-[#D5DCE6] bg-white text-[#141D2B] hover:border-[#141D2B]'
                     }`}
                   >
-                    <div className="flex w-full items-center justify-between gap-1">
-                      <span className="text-[11px] font-bold text-[#141D2B]">Cash on Delivery</span>
-                      {paymentMethod === 'COD' && (
-                        <Check className="pm-check-pop h-3.5 w-3.5 shrink-0 text-[#141D2B]" />
-                      )}
-                    </div>
-                    <CodIcon active={paymentMethod === 'COD'} />
+                    <span className="font-display text-[11px] font-bold leading-tight">
+                      Cash on Delivery
+                    </span>
+                    {paymentMethod === 'COD' && (
+                      <Check className="pm-check-pop absolute top-1 right-1 h-3 w-3 text-[#F98636]" />
+                    )}
                   </button>
 
-                  {/* bKash */}
+                  {/* bKash (font button only) */}
                   <button
                     type="button"
                     onClick={() => {
                       playSelectSound();
                       setPaymentMethod('bKash');
                     }}
-                    className={`relative flex flex-col items-start justify-between gap-2 rounded-xl border p-3 text-left transition-all duration-200 active:scale-[0.97] ${
+                    className={`relative flex h-12 items-center justify-center rounded-xl border px-2 text-center transition-all duration-200 active:scale-[0.96] ${
                       paymentMethod === 'bKash'
-                        ? 'border-[#E2136E] bg-[#FFF5F9] ring-2 ring-[#E2136E]/15 shadow-xs'
-                        : 'border-[#E2E8F0] bg-white hover:border-[#E2136E]/50'
+                        ? 'border-[#E2136E] bg-[#E2136E] text-white shadow-xs'
+                        : 'border-[#E2E8F0] bg-[#FFF5F9] text-[#E2136E] hover:border-[#E2136E]'
                     }`}
                   >
-                    <div className="flex w-full items-center justify-between gap-1">
-                      <span className="text-[11px] font-bold text-[#465468]">bKash</span>
-                      {paymentMethod === 'bKash' && (
-                        <Check className="pm-check-pop h-3.5 w-3.5 shrink-0 text-[#E2136E]" />
-                      )}
-                    </div>
-                    <BkashLogoIcon />
+                    <span className="font-display text-sm font-extrabold tracking-tight">bKash</span>
+                    {paymentMethod === 'bKash' && (
+                      <Check className="pm-check-pop absolute top-1 right-1 h-3 w-3 text-white" />
+                    )}
                   </button>
 
-                  {/* Nagad */}
+                  {/* Nagad (font button only) */}
                   <button
                     type="button"
                     onClick={() => {
                       playSelectSound();
                       setPaymentMethod('Nagad');
                     }}
-                    className={`relative flex flex-col items-start justify-between gap-2 rounded-xl border p-3 text-left transition-all duration-200 active:scale-[0.97] ${
+                    className={`relative flex h-12 items-center justify-center rounded-xl border px-2 text-center transition-all duration-200 active:scale-[0.96] ${
                       paymentMethod === 'Nagad'
-                        ? 'border-[#F15A24] bg-[#FFF7F3] ring-2 ring-[#F15A24]/15 shadow-xs'
-                        : 'border-[#E2E8F0] bg-white hover:border-[#F15A24]/50'
+                        ? 'border-[#F15A24] bg-[#F15A24] text-white shadow-xs'
+                        : 'border-[#E2E8F0] bg-[#FFF7F3] text-[#E44E19] hover:border-[#F15A24]'
                     }`}
                   >
-                    <div className="flex w-full items-center justify-between gap-1">
-                      <span className="text-[11px] font-bold text-[#465468]">Nagad</span>
-                      {paymentMethod === 'Nagad' && (
-                        <Check className="pm-check-pop h-3.5 w-3.5 shrink-0 text-[#F15A24]" />
-                      )}
-                    </div>
-                    <NagadLogoIcon />
+                    <span className="font-display text-sm font-extrabold tracking-tight">Nagad</span>
+                    {paymentMethod === 'Nagad' && (
+                      <Check className="pm-check-pop absolute top-1 right-1 h-3 w-3 text-white" />
+                    )}
                   </button>
                 </div>
 
@@ -638,9 +668,9 @@ export default function CartDrawer({
         ) : items.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center bg-white p-8 text-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#F1F4F8] text-[#526075]">
-              <ShoppingBag className="h-6 w-6" />
+              <ShoppingCart className="h-6 w-6" />
             </div>
-            <h3 className="mt-4 font-display text-lg font-semibold text-[#141D2B]">Your bag is empty</h3>
+            <h3 className="mt-4 font-display text-lg font-semibold text-[#141D2B]">Your cart is empty</h3>
             <p className="mt-1 text-sm text-[#526075]">Explore hoodies, drop shoulder tees, and winter layers.</p>
             <button
               type="button"
@@ -737,7 +767,8 @@ export default function CartDrawer({
                       type="text"
                       value={promoInput}
                       onChange={(e) => setPromoInput(e.target.value)}
-                      placeholder="Promo code (e.g. PRIYO10)"
+                      placeholder="Discount code"
+                      aria-label="Discount code"
                       className="h-9 w-full rounded-lg border border-[#D5DCE6] bg-white pr-3 pl-8 font-mono text-xs uppercase tracking-wider focus:border-[#F98636] focus:outline-none"
                     />
                   </div>
@@ -749,11 +780,9 @@ export default function CartDrawer({
                   </button>
                 </div>
                 {promoError && <p className="mt-1.5 text-[11px] font-medium text-red-600">{promoError}</p>}
-                {appliedPromo ? (
+                {appliedPromo && (
                   <div className="mt-1.5 flex items-center justify-between text-[11px] font-medium text-emerald-700">
-                    <span>
-                      Applied: <span className="font-mono">{appliedPromo.code}</span> — {appliedPromo.label}
-                    </span>
+                    <span>Discount applied — {appliedPromo.label}</span>
                     <button
                       type="button"
                       onClick={() => onApplyPromo(null)}
@@ -762,26 +791,6 @@ export default function CartDrawer({
                       Remove
                     </button>
                   </div>
-                ) : (
-                  promoCodes.length > 0 && (
-                    <p className="mt-1.5 text-[11px] text-[#526075]">
-                      Try:{' '}
-                      {promoCodes
-                        .filter((p) => p.active)
-                        .slice(0, 3)
-                        .map((p, i, arr) => (
-                          <button
-                            key={p.code}
-                            type="button"
-                            onClick={() => setPromoInput(p.code)}
-                            className="mr-1.5 font-mono font-semibold text-[#E26E1F] underline decoration-dotted hover:text-[#141D2B]"
-                          >
-                            {p.code}
-                            {i < arr.length - 1 ? ',' : ''}
-                          </button>
-                        ))}
-                    </p>
-                  )
                 )}
               </form>
 
@@ -792,13 +801,13 @@ export default function CartDrawer({
                 </div>
                 {discount > 0 && (
                   <div className="flex justify-between font-medium text-emerald-700">
-                    <span>Discount ({appliedPromo?.code})</span>
+                    <span>Discount</span>
                     <span className="font-mono tabular-nums">-{formatBDT(discount)}</span>
                   </div>
                 )}
-                <div className="flex justify-between text-[#526075]">
-                  <span>Estimated delivery</span>
-                  <span className="font-mono tabular-nums text-[#141D2B]">
+                <div className="flex items-start justify-between gap-2 text-[#526075]">
+                  <span>Delivery (Inside Bhairab ৳{fees?.inside ?? STORE_CONFIG.insideBhairabFee} · Outside ৳{fees?.outside ?? STORE_CONFIG.outsideBhairabFee})</span>
+                  <span className="shrink-0 font-mono tabular-nums text-[#141D2B]">
                     {deliveryFee === 0 ? 'Free' : formatBDT(deliveryFee)}
                   </span>
                 </div>

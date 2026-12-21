@@ -127,7 +127,7 @@ export interface CartItem {
   silhouette: GarmentSilhouette;
 }
 
-export type DeliveryZone = 'inside_dhaka' | 'outside_dhaka';
+export type DeliveryZone = 'inside_bhairab' | 'outside_bhairab';
 
 export interface OrderSubmission {
   orderId: string;
@@ -157,6 +157,8 @@ export interface StoreRemoteSettings {
   phoneDisplay?: string;
   email?: string;
   address?: string;
+  insideBhairabFee?: number;
+  outsideBhairabFee?: number;
   insideDhakaFee?: number;
   outsideDhakaFee?: number;
   freeShipThreshold?: number;

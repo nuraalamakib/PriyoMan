@@ -27,12 +27,12 @@ export const STORE_CONFIG = {
 
   // Currency & Delivery rules (BDT)
   currencySymbol: '৳',
-  insideDhakaFee: 70,
-  outsideDhakaFee: 130,
+  insideBhairabFee: 30,
+  outsideBhairabFee: 130,
   freeDeliveryThreshold: 2500,
 
   // Announcement bar text (overridable from Google Sheet "Settings" tab)
-  announcement: 'Winter Hoodie Drop — Use code PRIYO10 for 10% off · Free delivery over ৳2,500',
+  announcement: 'Winter Hoodie Drop · Inside Bhairab ৳30 · Outside ৳130 · Free delivery over ৳2,500',
 };
 
 export const LOCAL_STORAGE_KEYS = {

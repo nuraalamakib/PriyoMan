@@ -25,8 +25,8 @@ export const DEFAULT_BANNERS: HeroBanner[] = [
   },
   {
     id: 'b-3',
-    kicker: 'Limited Offer · Code PRIYO10',
-    title: '10% Off Your First Order.',
+    kicker: 'Fast Delivery Across Bangladesh',
+    title: 'Inside Bhairab ৳30, Outside ৳130.',
     subtitle:
       'Free nationwide delivery on orders over ৳2,500. Cash on delivery available across Bangladesh.',
     buttonText: 'Shop All Products',

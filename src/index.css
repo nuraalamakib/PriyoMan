@@ -234,6 +234,81 @@
   animation: pm-cart-icon-burst 620ms steps(1, end);
 }
 
+/* Continuous stylish shake + glitch while cart is NON-EMPTY (stops when emptied/checked out) */
+@keyframes pm-cart-active-btn {
+  0%, 64%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    box-shadow: 0 1px 6px rgba(249, 134, 54, 0.2);
+  }
+  68% {
+    transform: translate3d(-1.5px, 0, 0) scale(1.03) skewX(-3deg);
+    box-shadow: -2px 0 0 rgba(249, 134, 54, 0.72), 2px 0 0 rgba(56, 189, 248, 0.52);
+  }
+  72% {
+    transform: translate3d(2px, -0.5px, 0) scale(1.04) skewX(3deg);
+    box-shadow: 2px 0 0 rgba(249, 134, 54, 0.72), -1.5px 0 0 rgba(251, 113, 133, 0.48);
+  }
+  76% {
+    transform: translate3d(-1px, 0.5px, 0) scale(1.01) skewX(-2deg);
+    box-shadow: -1.5px 0 0 rgba(249, 134, 54, 0.55);
+  }
+  80% {
+    transform: translate3d(0, 0, 0) scale(1);
+    box-shadow: 0 1px 6px rgba(249, 134, 54, 0.2);
+  }
+  88% {
+    transform: translate3d(1.5px, 0, 0) skewX(2.5deg);
+    box-shadow: 1.5px 0 0 rgba(249, 134, 54, 0.62), -1.5px 0 0 rgba(56, 189, 248, 0.4);
+  }
+  92% {
+    transform: translate3d(-1px, 0, 0) skewX(-2deg);
+    box-shadow: -1px 0 0 rgba(249, 134, 54, 0.5);
+  }
+  96% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pm-cart-active-icon {
+  0%, 64%, 100% {
+    transform: translate3d(0, 0, 0) skewX(0deg);
+    filter: none;
+  }
+  68% {
+    transform: translate3d(-1.5px, 0.5px, 0) skewX(-6deg);
+    filter: drop-shadow(1.5px 0 0 rgba(249, 134, 54, 0.9)) drop-shadow(-1.5px 0 0 rgba(56, 189, 248, 0.75));
+  }
+  72% {
+    transform: translate3d(2px, -0.5px, 0) skewX(5deg);
+    filter: drop-shadow(-1.5px 0 0 rgba(249, 134, 54, 0.9)) drop-shadow(1.5px 0 0 rgba(251, 113, 133, 0.7));
+  }
+  76% {
+    transform: translate3d(-1px, 0, 0) skewX(-2deg);
+    filter: drop-shadow(1px 0 0 rgba(56, 189, 248, 0.7));
+  }
+  80%, 86%, 94% {
+    transform: translate3d(0, 0, 0) skewX(0deg);
+    filter: none;
+  }
+  88% {
+    transform: translate3d(1.5px, 0.5px, 0) skewX(4deg);
+    filter: drop-shadow(-1.5px 0 0 rgba(249, 134, 54, 0.85)) drop-shadow(1.5px 0 0 rgba(56, 189, 248, 0.65));
+  }
+  91% {
+    transform: translate3d(-1px, -0.5px, 0) skewX(-3deg);
+    filter: drop-shadow(1px 0 0 rgba(249, 134, 54, 0.8));
+  }
+}
+
+.pm-cart-active {
+  animation: pm-cart-active-btn 2.3s steps(1, end) infinite;
+}
+
+.pm-cart-active .pm-cart-burst-icon {
+  animation: pm-cart-active-icon 2.3s steps(1, end) infinite;
+  will-change: transform, filter;
+}
+
 /* Subtle check pop on selected payment card */
 @keyframes pm-check-pop {
   from {
@@ -431,6 +506,8 @@
   .pm-toast-bar,
   .pm-ring-burst,
   .pm-img-swap,
+  .pm-cart-active,
+  .pm-cart-active .pm-cart-burst-icon,
   .pm-bag-bump .pm-cart-burst-icon {
     animation: none !important;
   }

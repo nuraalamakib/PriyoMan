@@ -1,33 +1,73 @@
 /**
- * PriyoMan — Super-Easy Google Sheets ERP & Storefront Backend (Apps Script v3)
+ * PriyoMan — Rock-Solid Google Sheets ERP & Storefront Backend (Apps Script v4)
  * ---------------------------------------------------------------------------
- * Tabs auto-created by setupPriyoManSheet():
- *   1. Dashboard   -> Automatic Sales, Cost, Expenses, Net Profit & Stock Value!
- *   2. Inventory   -> SUPER EASY 1 row per Color (S, M, L, XL, XXL, FreeSize columns!)
- *                     3 colors of a T-shirt = just 3 rows! (Bangla hints + Dropdowns!)
- *   3. Offers      -> Animated Flash Sale / Offer photocards + countdown timer!
- *   4. Banners     -> Superfast Hero Banner slider links & headlines
- *   5. PromoCodes  -> Strong Discount engine (percent + MaxCap, fixed, freeship, ShowOnSite toggle)
- *   6. Orders      -> Website orders + automatic stock deduction + Profit calculation
- *   7. Expenses    -> Daily business costs (Ads, Rent, Packaging, Courier)
- *   8. Settings    -> Store contact, WhatsApp, bKash/Nagad, Delivery fees & showDiscountBox
+ * Fast, permanent, crash-safe backend with 45s smart caching, empty-cell safety,
+ * newest-first Orders (Row 2), PaymentStatus + color badges, OrderSearch tab,
+ * full Bangla/English Guide tab, Product-Code (TargetSKU) discounts, and FREE
+ * automatic Gmail/Telegram order alerts.
  *
- * SETUP IN 3 MINUTES (ZERO CODING):
+ * Tabs auto-created/upgraded by setupPriyoManSheet():
+ *   1. Dashboard   -> Automatic Sales, Cost, Expenses, Net Profit, Paid & Stock Value
+ *   2. OrderSearch -> Live search Orders by ID, Name, Phone, Address, TrxID, Status, Items
+ *   3. Orders      -> New orders ALWAYS inserted at Row 2 (top!) + PaymentStatus badges
+ *   4. Inventory   -> 1 row per Color (S, M, L, XL, XXL, FreeSize) + auto stock deduction
+ *   5. Offers      -> Animated Flash Sale / Offer photocards + countdown timer
+ *   6. Banners     -> Desktop & Mobile Hero Banner slider links & headlines
+ *   7. PromoCodes  -> Discount engine (TargetCategory + TargetSKU product-code support!)
+ *   8. Expenses    -> Daily business costs (Ads, Rent, Packaging, Courier)
+ *   9. Settings    -> Every website text, contact, social link, delivery fee & free alerts
+ *  10. Guide       -> Complete Bangla/English instructions + PC & Mobile Image Sizes / Safe Area
+ *
+ * PERMANENT DEPLOYMENT (DOES NOT EXPIRE):
  * 1. Open your Google Sheet -> Extensions -> Apps Script.
- * 2. Replace old code with this whole script -> Save.
+ * 2. Replace old code with this entire script -> Save (Ctrl+S).
  * 3. Select "setupPriyoManSheet" in the top bar -> Run (allow permission once).
  * 4. Deploy -> Manage deployments -> Edit (or New deployment) -> Web app:
  *      Execute as: Me
  *      Who has access: Anyone
- * 5. Copy the Web App URL -> paste into website "Sheet Setup" OR src/config.ts
+ *      Version: New version
+ * 5. Copy the Web App URL -> paste into website "Sheet Setup" OR src/config.ts.
  */
+
+var CACHE_KEY_ALL_ = 'pm_all_v4';
+var CACHE_TTL_SEC_ = 45;
 
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('PriyoMan Business')
-    .addItem('Setup / Repair All Tabs', 'setupPriyoManSheet')
-    .addItem('Re-apply Dropdowns & Column Widths', 'applyEasyDropdowns_')
+    .addItem('Setup / Repair All Tabs (v4)', 'setupPriyoManSheet')
+    .addItem('Re-apply Dropdowns & Colors', 'applyEasyDropdowns_')
+    .addItem('Clear Website Cache (Fast Refresh)', 'clearWebsiteCache')
+    .addItem('Test Free Order Alert (Gmail / Telegram)', 'testOrderAlert')
     .addToUi();
+}
+
+function onEdit(e) {
+  try {
+    var sheetName = e && e.range && e.range.getSheet ? e.range.getSheet().getName() : '';
+    if (sheetName !== 'Orders' && sheetName !== 'OrderSearch' && sheetName !== 'Dashboard' && sheetName !== 'Expenses' && sheetName !== 'Guide') {
+      clearWebsiteCache_();
+    }
+  } catch (err) {
+    // ignore trigger errors
+  }
+}
+
+function clearWebsiteCache() {
+  clearWebsiteCache_();
+  try {
+    SpreadsheetApp.getActiveSpreadsheet().toast('Website cache cleared! Refresh your site to see instant changes.', 'PriyoMan', 4);
+  } catch (err) {
+    // ignore when run from script editor
+  }
+}
+
+function clearWebsiteCache_() {
+  try {
+    CacheService.getScriptCache().remove(CACHE_KEY_ALL_);
+  } catch (err) {
+    // ignore cache errors
+  }
 }
 
 function cleanHeaderKey_(raw) {
@@ -35,39 +75,76 @@ function cleanHeaderKey_(raw) {
 }
 
 function doGet(e) {
-  var action = (e && e.parameter && e.parameter.action) || 'all';
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var out = {};
+  try {
+    var action = (e && e.parameter && e.parameter.action) || 'all';
+    var bypassCache = e && e.parameter && String(e.parameter.fresh || '') === '1';
 
-  if (action === 'all' || action === 'inventory') {
-    out.inventory = readObjects_(ss.getSheetByName('Inventory'));
-  }
-  if (action === 'all' || action === 'banners') {
-    out.banners = readObjects_(ss.getSheetByName('Banners'));
-  }
-  if (action === 'all' || action === 'offers') {
-    out.offers = readObjects_(ss.getSheetByName('Offers'));
-  }
-  if (action === 'all' || action === 'promos') {
-    out.promoCodes = readObjects_(ss.getSheetByName('PromoCodes'));
-  }
-  if (action === 'all' || action === 'settings') {
-    out.settings = readKeyValues_(ss.getSheetByName('Settings'));
-  }
+    if (action === 'all' && !bypassCache) {
+      try {
+        var cached = CacheService.getScriptCache().get(CACHE_KEY_ALL_);
+        if (cached) {
+          return ContentService
+            .createTextOutput(cached)
+            .setMimeType(ContentService.MimeType.JSON);
+        }
+      } catch (cacheReadErr) {
+        // fallback to live read
+      }
+    }
 
-  return ContentService
-    .createTextOutput(JSON.stringify(out))
-    .setMimeType(ContentService.MimeType.JSON);
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var out = {};
+
+    if (action === 'all' || action === 'inventory') {
+      out.inventory = readObjects_(ss.getSheetByName('Inventory'));
+    }
+    if (action === 'all' || action === 'banners') {
+      out.banners = readObjects_(ss.getSheetByName('Banners'));
+    }
+    if (action === 'all' || action === 'offers') {
+      out.offers = readObjects_(ss.getSheetByName('Offers'));
+    }
+    if (action === 'all' || action === 'promos') {
+      out.promoCodes = readObjects_(ss.getSheetByName('PromoCodes'));
+    }
+    if (action === 'all' || action === 'settings') {
+      var pubSettings = readKeyValues_(ss.getSheetByName('Settings'));
+      delete pubSettings.orderAlertEmailEnabled;
+      delete pubSettings.adminAlertEmail;
+      delete pubSettings.telegramBotToken;
+      delete pubSettings.telegramChatId;
+      out.settings = pubSettings;
+    }
+
+    var jsonStr = JSON.stringify(out);
+    if (action === 'all' && jsonStr.length < 95000) {
+      try {
+        CacheService.getScriptCache().put(CACHE_KEY_ALL_, jsonStr, CACHE_TTL_SEC_);
+      } catch (cacheWriteErr) {
+        // ignore cache write limit
+      }
+    }
+
+    return ContentService
+      .createTextOutput(jsonStr)
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, error: String(err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
 }
 
 function doPost(e) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(10000);
+  lock.waitLock(12000);
   try {
-    var payload = JSON.parse(e.postData.contents);
+    var rawBody = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
+    var payload = JSON.parse(rawBody);
     if (payload.action === 'createOrder' && payload.order) {
       var ss = SpreadsheetApp.getActiveSpreadsheet();
       var ordersSheet = ss.getSheetByName('Orders') || createOrdersSheet_(ss);
+      ensureOrdersPaymentCol_(ordersSheet);
       var invSheet = ss.getSheetByName('Inventory');
       var o = payload.order;
 
@@ -78,8 +155,9 @@ function doPost(e) {
       var totalCost = Number(o.totalCost || 0);
       var revenue = Number(o.subtotal || 0) - Number(o.discount || 0);
       var profit = revenue - totalCost;
+      var paymentStatus = (o.trxId && String(o.trxId).trim()) ? 'Pending Verify' : 'Unpaid';
 
-      ordersSheet.appendRow([
+      var newRow = [
         new Date(),
         o.orderId || '',
         'Pending',
@@ -98,10 +176,24 @@ function doPost(e) {
         Number(o.total || 0),
         totalCost,
         profit,
-        o.note || ''
-      ]);
+        o.note || '',
+        paymentStatus
+      ];
 
-      // Smart Stock Deduction: supports BOTH new 1-Row-Per-Color (S/M/L/XL/XXL/FreeSize)
+      // ALWAYS place newest order at the TOP (Row 2)!
+      if (ordersSheet.getLastRow() >= 2) {
+        ordersSheet.insertRowBefore(2);
+        ordersSheet.getRange(2, 1, 1, newRow.length).setValues([newRow]);
+        ordersSheet.getRange(2, 1, 1, newRow.length)
+          .setFontWeight('normal')
+          .setBackground(null)
+          .setFontColor('#141D2B')
+          .setWrap(true);
+      } else {
+        ordersSheet.appendRow(newRow);
+      }
+
+      // Smart Stock Deduction: supports BOTH 1-Row-Per-Color (S/M/L/XL/XXL/FreeSize)
       // AND legacy 1-Row-Per-Size (Size + Stock) sheets!
       if (invSheet && o.items && o.items.length > 0) {
         var data = invSheet.getDataRange().getValues();
@@ -125,15 +217,18 @@ function doPost(e) {
         o.items.forEach(function(item) {
           var itemSizeKey = String(item.size || '').trim().toUpperCase();
           var targetCol = isMatrix ? sizeMap[itemSizeKey] : -1;
+          var itemNameLc = String(item.name || '').trim().toLowerCase();
+          var itemColorLc = String(item.color || '').trim().toLowerCase();
+          var itemSku = String(item.sku || '').trim().toLowerCase();
 
           for (var r = 1; r < data.length; r++) {
             var rowName = nameCol !== -1 ? String(data[r][nameCol]).trim().toLowerCase() : '';
             var rowColor = colorCol !== -1 ? String(data[r][colorCol]).trim().toLowerCase() : '';
-            var matchProductColor =
-              rowName === String(item.name || '').trim().toLowerCase() &&
-              rowColor === String(item.color || '').trim().toLowerCase();
+            var rowSku = skuCol !== -1 ? String(data[r][skuCol]).trim().toLowerCase() : '';
+            var matchProductColor = rowName === itemNameLc && rowColor === itemColorLc;
+            var matchSkuPrefix = Boolean(rowSku && itemSku && (itemSku === rowSku || itemSku.indexOf(rowSku) === 0));
 
-            if (isMatrix && targetCol !== -1 && matchProductColor) {
+            if (isMatrix && targetCol !== -1 && (matchProductColor || matchSkuPrefix)) {
               var cur = Number(data[r][targetCol]) || 0;
               var next = Math.max(0, cur - Number(item.quantity || 1));
               invSheet.getRange(r + 1, targetCol + 1).setValue(next);
@@ -142,9 +237,8 @@ function doPost(e) {
             }
 
             if (!isMatrix && legacyStockCol !== -1) {
-              var skuMatch = skuCol !== -1 && item.sku && String(data[r][skuCol]).trim() === String(item.sku).trim();
               var rowSize = legacySizeCol !== -1 ? String(data[r][legacySizeCol]).trim().toUpperCase() : '';
-              if (skuMatch || (matchProductColor && rowSize === itemSizeKey)) {
+              if ((rowSku && itemSku === rowSku) || (matchProductColor && rowSize === itemSizeKey)) {
                 var curOld = Number(data[r][legacyStockCol]) || 0;
                 var nextOld = Math.max(0, curOld - Number(item.quantity || 1));
                 invSheet.getRange(r + 1, legacyStockCol + 1).setValue(nextOld);
@@ -154,6 +248,16 @@ function doPost(e) {
             }
           }
         });
+      }
+
+      // Immediately refresh website cache so next visitor sees updated stock
+      clearWebsiteCache_();
+
+      // 100% FREE automatic admin order alert (Gmail HTML email + optional Telegram phone alert)
+      try {
+        sendOrderAlerts_(ss, o, itemsText, profit);
+      } catch (alertErr) {
+        Logger.log('Order alert failed: ' + alertErr);
       }
 
       return ContentService
@@ -198,9 +302,25 @@ function readKeyValues_(sheet) {
   for (var r = 1; r < values.length; r++) {
     var rawKey = String(values[r][0] || '').trim();
     var k = rawKey.replace(/\([^)]*\)/g, '').trim();
-    if (k) out[k] = values[r][1];
+    if (k) out[k] = values[r][1] === null || values[r][1] === undefined ? '' : values[r][1];
   }
   return out;
+}
+
+function ensureOrdersPaymentCol_(sheet) {
+  if (!sheet) return;
+  if (sheet.getLastColumn() < 20) {
+    sheet.getRange(1, 20).setValue('PaymentStatus (পেমেন্ট অবস্থা)')
+      .setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
+  }
+}
+
+function ensurePromoTargetSkuCol_(sheet) {
+  if (!sheet) return;
+  if (sheet.getLastColumn() < 13) {
+    sheet.getRange(1, 13).setValue('TargetSKU (নির্দিষ্ট প্রোডাক্ট কোড)')
+      .setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
+  }
 }
 
 function createOrdersSheet_(ss) {
@@ -210,16 +330,136 @@ function createOrdersSheet_(ss) {
     'Phone (ফোন)','Address (ঠিকানা)','City (এলাকা/জেলা)','DeliveryZone (ডেলিভারি এরিয়া)',
     'PaymentMethod (পেমেন্ট)','TrxID (ট্রানজেকশন আইডি)','Items (পণ্য তালিকা)',
     'Subtotal (মোট দাম)','PromoCode (কোড)','Discount (ছাড়)','DeliveryFee (ডেলিভারি চার্জ)',
-    'TotalPayable (মোট বিল)','ProductCost (কেনা খরচ)','NetProfit (লাভ)','Note (নোট)'
+    'TotalPayable (মোট বিল)','ProductCost (কেনা খরচ)','NetProfit (লাভ)','Note (নোট)',
+    'PaymentStatus (পেমেন্ট অবস্থা)'
   ]);
-  sheet.getRange('A1:S1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
+  sheet.getRange('A1:T1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
   sheet.setFrozenRows(1);
+  sheet.setRowHeight(1, 44);
   return sheet;
+}
+
+function createOrderSearchSheet_(ss) {
+  var s = ss.getSheetByName('OrderSearch') || ss.insertSheet('OrderSearch', 1);
+  s.clear();
+  s.getRange('A1:G1').merge()
+    .setValue('PRIYOMAN — QUICK ORDER SEARCH (অর্ডার খুঁজুন — অর্ডার নং, নাম, ফোন, TrxID, ঠিকানা বা পণ্য)')
+    .setFontWeight('bold').setFontSize(12).setBackground('#141D2B').setFontColor('#FFFFFF');
+  s.getRange('A2').setValue('Search Here (এখানে লিখুন):').setFontWeight('bold').setBackground('#F6F7F9');
+  s.getRange('B2').setBackground('#FFF3E6').setBorder(true, true, true, true, false, false, '#F98636', SpreadsheetApp.BorderStyle.SOLID_MEDIUM)
+    .setFontWeight('bold').setFontSize(11);
+  s.getRange('C2:D2').merge().setValue('Matching Rows (পাওয়া গেছে):').setFontWeight('bold').setBackground('#F6F7F9').setHorizontalAlignment('right');
+  s.getRange('E2').setFormula('=IF(OR(A5="",A5="No matching order found"),0,COUNTA(A5:A))').setFontWeight('bold').setFontSize(11).setFontColor('#E26E1F');
+  s.getRange('F2:J2').merge().setValue('Tip: খালি রাখলে সর্বশেষ ৫০টি অর্ডার দেখাবে। নাম্বারের শেষের ৪ ডিজিট লিখলেও খুঁজে পাবেন।').setFontColor('#5B6472').setFontSize(10);
+
+  s.getRange('A4:T4').setFormula('=Orders!A1:T1')
+    .setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
+  s.setRowHeight(4, 40);
+
+  var formula = '=IF(TRIM(B2)="", IFERROR(ARRAY_CONSTRAIN(Orders!A2:T,50,20),""), IFERROR(FILTER(Orders!A2:T, ' +
+    'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!B2:B))) + ' +
+    'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!C2:C))) + ' +
+    'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!D2:D))) + ' +
+    'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!E2:E))) + ' +
+    'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!F2:F))) + ' +
+    'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!G2:G))) + ' +
+    'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!I2:I))) + ' +
+    'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!J2:J))) + ' +
+    'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!K2:K))) + ' +
+    'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!T2:T))) > 0), "No matching order found"))';
+  s.getRange('A5').setFormula(formula);
+  s.setFrozenRows(4);
+  s.setColumnWidth(1, 140);
+  s.setColumnWidth(2, 170);
+  s.setColumnWidth(3, 110);
+  s.setColumnWidth(4, 150);
+  s.setColumnWidth(5, 130);
+  s.setColumnWidth(6, 200);
+  s.setColumnWidth(11, 260);
+  s.setColumnWidth(20, 130);
+}
+
+function createGuideSheet_(ss) {
+  var g = ss.getSheetByName('Guide') || ss.insertSheet('Guide');
+  g.clear();
+  g.getRange('A1:D1').merge()
+    .setValue('PRIYOMAN — COMPLETE SHEET GUIDE & IMAGE SIZE / SAFE AREA (ব্যবহারের সম্পূর্ণ নিয়ম)')
+    .setFontWeight('bold').setFontSize(13).setBackground('#141D2B').setFontColor('#FFFFFF');
+  g.setRowHeight(1, 38);
+
+  var rows = [
+    ['Section / Tab', 'What to Put / Edit (কীভাবে ব্যবহার করবেন)', 'Recommended PC & Mobile Size', 'Important Safe Area / Tips'],
+    ['Orders', 'Website orders automatically land at ROW 2 (newest ALWAYS on top). Change Status (C) & PaymentStatus (T) from dropdown — colors update automatically!', '—', 'Stock auto-deducts from Inventory matching Product + Color + Size when order arrives.'],
+    ['OrderSearch', 'Type any Order ID, Customer Name, Phone, Last 4 digits, Address, City, Payment, TrxID, Status, or Item in orange cell B2.', '—', 'Leave B2 blank to see the latest 50 orders instantly.'],
+    ['Inventory', '1 row = 1 Color. Put stock count inside S, M, L, XL, XXL, FreeSize columns. Put ColorHex (#000000) in E. Leave unused cells blank.', 'Product Photo: 1000 × 1000 px (1:1 Square) or 1000 × 1250 px (4:5). Format: JPG / WebP (< 250 KB).', 'Keep product centered with 10% empty margin so mobile square view & magnifying glass zoom never crop anything!'],
+    ['Banners', 'Hero slider slides. Active=TRUE shows slide. MobileImageURL (C) is optional — use it for a taller phone-friendly banner!', 'PC (ImageURL): 1920 × 820 px (or 1600 × 680 px). Mobile (MobileImageURL): 1080 × 1080 px (1:1) or 1080 × 1350 px (4:5).', 'MOBILE SAFE AREA: Keep main headline, logo, and model face inside the center 1200 × 620 px on desktop banners!'],
+    ['Offers', 'Animated Flash Sale / Bundle photocard section. Set Active=TRUE to show, FALSE to hide. Add EndDate (YYYY-MM-DD) for live countdown.', 'Offer Card (ImageURL): 1200 × 675 px (16:9). Format: WebP / JPG (< 250 KB).', 'Keep offer subject centered — edges slightly zoom on hover animation.'],
+    ['PromoCodes', 'Secret/public discount codes. Set ShowOnSite=FALSE to keep codes hidden from customers. Column M (TargetSKU) locks a code to ONE product!', '—', 'Example: Put PM-SIGNAT in TargetSKU (Col M) so only Signature Fleece Hoodie gets the discount. Comma-separate multiple codes (e.g. PM-HOOD,PM-TEE). Leave blank for storewide/category-wide.'],
+    ['Settings', 'Edit brandName, tagline, announcement, tickerItems (separate with | ), aboutTitle, aboutText, footerText, copyrightText, social URLs, delivery fees, bKash/Nagad & free Gmail/Telegram alerts.', '—', 'EMPTY CELL SAFETY: If you leave tickerItems, announcement, or any social URL blank, ONLY that item hides cleanly on the website — nothing breaks!'],
+    ['Expenses', 'Record daily business expenses (Facebook Ads, Packaging, Rent, Courier) to calculate automatic Net Profit on Dashboard.', '—', 'Format: Date, Category, Description, Amount (number only).'],
+    ['Speed & Cache', 'Website reads are cached for 45 seconds for blazing-fast loading. Edits clear cache automatically; you can also click PriyoMan Business -> Clear Website Cache.', '—', 'Google Drive image links work automatically, or use direct image links (ImgBB / Postimages / GitHub).'],
+    ['Does Script Expire?', 'NO! A Web App deployed as "Execute as: Me" and "Who has access: Anyone" stays permanent and does NOT expire.', '—', 'Only create a "New version" (Deploy -> Manage deployments -> Edit -> New version) when you update the script code.']
+  ];
+
+  g.getRange(3, 1, rows.length, 4).setValues(rows).setWrap(true).setVerticalAlignment('top');
+  g.getRange('A3:D3').setFontWeight('bold').setBackground('#F98636').setFontColor('#0E1520');
+  g.getRange(4, 1, rows.length - 1, 1).setFontWeight('bold').setBackground('#F6F7F9');
+  g.setColumnWidth(1, 160);
+  g.setColumnWidth(2, 360);
+  g.setColumnWidth(3, 270);
+  g.setColumnWidth(4, 340);
+  for (var r = 4; r <= 3 + rows.length - 1; r++) {
+    g.setRowHeight(r, 56);
+  }
 }
 
 function applyEasyDropdowns_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var boolRule = SpreadsheetApp.newDataValidation().requireValueInList(['TRUE','FALSE'], true).build();
+
+  // Orders dropdowns + color-coded status & payment badges
+  var orders = ss.getSheetByName('Orders');
+  if (orders) {
+    ensureOrdersPaymentCol_(orders);
+    var statusRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(['Pending','Confirmed','Shipped','Delivered','Cancelled','Returned'], true)
+      .setAllowInvalid(true).build();
+    var payRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(['Unpaid','Pending Verify','Partial','Paid','Refunded'], true)
+      .setAllowInvalid(true).build();
+    orders.getRange('C2:C2000').setDataValidation(statusRule);
+    orders.getRange('T2:T2000').setDataValidation(payRule);
+    orders.getRange('A1:T1').setWrap(true);
+    orders.setRowHeight(1, 44);
+    orders.setColumnWidth(1, 138);
+    orders.setColumnWidth(2, 130);
+    orders.setColumnWidth(3, 112);
+    orders.setColumnWidth(4, 145);
+    orders.setColumnWidth(5, 128);
+    orders.setColumnWidth(6, 210);
+    orders.setColumnWidth(11, 270);
+    orders.setColumnWidth(20, 130);
+
+    var rules = [];
+    var statusRange = orders.getRange('C2:C2000');
+    var payRange = orders.getRange('T2:T2000');
+    function eqRule_(range, text, bg, fg) {
+      return SpreadsheetApp.newConditionalFormatRule()
+        .whenTextEqualTo(text).setBackground(bg).setFontColor(fg).setBold(true).setRanges([range]).build();
+    }
+    rules.push(eqRule_(statusRange, 'Pending', '#FEF3C7', '#92400E'));
+    rules.push(eqRule_(statusRange, 'Confirmed', '#DBEAFE', '#1E40AF'));
+    rules.push(eqRule_(statusRange, 'Shipped', '#E0E7FF', '#3730A3'));
+    rules.push(eqRule_(statusRange, 'Delivered', '#D1FAE5', '#065F46'));
+    rules.push(eqRule_(statusRange, 'Cancelled', '#FEE2E2', '#991B1B'));
+    rules.push(eqRule_(statusRange, 'Returned', '#FEE2E2', '#991B1B'));
+    rules.push(eqRule_(payRange, 'Paid', '#D1FAE5', '#065F46'));
+    rules.push(eqRule_(payRange, 'Pending Verify', '#FEF3C7', '#92400E'));
+    rules.push(eqRule_(payRange, 'Partial', '#DBEAFE', '#1E40AF'));
+    rules.push(eqRule_(payRange, 'Unpaid', '#FFE4E6', '#9F1239'));
+    rules.push(eqRule_(payRange, 'Refunded', '#E5E7EB', '#374151'));
+    orders.setConditionalFormatRules(rules);
+  }
 
   // Inventory easy dropdowns (23-column easy Color-Row layout with ColorHex in E)
   var inv = ss.getSheetByName('Inventory');
@@ -273,9 +513,10 @@ function applyEasyDropdowns_() {
     offers.setRowHeight(1, 44);
   }
 
-  // PromoCodes dropdowns
+  // PromoCodes dropdowns (TargetSKU sits cleanly at Column M so K:L stay intact!)
   var promos = ss.getSheetByName('PromoCodes');
   if (promos) {
+    ensurePromoTargetSkuCol_(promos);
     var typeRule = SpreadsheetApp.newDataValidation()
       .requireValueInList(['percent','fixed','freeship'], true).build();
     var pCatRule = SpreadsheetApp.newDataValidation()
@@ -284,8 +525,9 @@ function applyEasyDropdowns_() {
     promos.getRange('B2:B100').setDataValidation(typeRule);
     promos.getRange('G2:G100').setDataValidation(pCatRule);
     promos.getRange('K2:L100').setDataValidation(boolRule);
-    promos.getRange('A1:L1').setWrap(true);
+    promos.getRange('A1:M1').setWrap(true);
     promos.setRowHeight(1, 44);
+    promos.setColumnWidth(13, 190);
   }
 }
 
@@ -374,13 +616,13 @@ function setupPriyoManSheet() {
     offers.setFrozenRows(1);
   }
 
-  // 3. Banners Tab (Hero slider links)
+  // 3. Banners Tab (Hero slider links — Desktop & Mobile Safe Area ready)
   var banners = ss.getSheetByName('Banners') || ss.insertSheet('Banners');
   if (banners.getLastRow() === 0) {
     banners.appendRow([
       'SlideNo (স্লাইড নং)',
-      'ImageURL (ডেস্কটপ ব্যানার লিংক)',
-      'MobileImageURL (মোবাইল ব্যানার লিংক)',
+      'ImageURL (ডেস্কটপ ব্যানার 1920x820)',
+      'MobileImageURL (মোবাইল ব্যানার 1080x1080)',
       'Kicker (ছোট লেখা)',
       'Title (বড় শিরোনাম)',
       'Subtitle (বিস্তারিত লেখা)',
@@ -402,7 +644,7 @@ function setupPriyoManSheet() {
     banners.setFrozenRows(1);
   }
 
-  // 4. Strong PromoCodes / Discount Tab (ShowOnSite = FALSE keeps codes secret!)
+  // 4. Strong PromoCodes / Discount Tab (TargetSKU in Col M locks code to specific product!)
   var promos = ss.getSheetByName('PromoCodes') || ss.insertSheet('PromoCodes');
   if (promos.getLastRow() === 0) {
     promos.appendRow([
@@ -417,19 +659,21 @@ function setupPriyoManSheet() {
       'EndDate (শেষ তারিখ)',
       'Label (অফারের বিবরণ)',
       'ShowOnSite (কার্টে দেখাবে?)',
-      'Active (চালু আছে?)'
+      'Active (চালু আছে?)',
+      'TargetSKU (নির্দিষ্ট প্রোডাক্ট কোড)'
     ]);
-    promos.appendRow(['PRIYO10','percent',10,500,0,1,'All','','','10% off (up to ৳500)','FALSE','TRUE']);
-    promos.appendRow(['WINTER200','fixed',200,0,1500,1,'Winter Collection','','','৳200 off Winter orders over ৳1,500','FALSE','TRUE']);
-    promos.appendRow(['FREESHIP','freeship',0,0,1200,2,'All','','','Free delivery (2+ items over ৳1,200)','FALSE','TRUE']);
-    promos.getRange('A1:L1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
+    promos.appendRow(['PRIYO10','percent',10,500,0,1,'All','','','10% off (up to ৳500)','FALSE','TRUE','']);
+    promos.appendRow(['WINTER200','fixed',200,0,1500,1,'Winter Collection','','','৳200 off Winter orders over ৳1,500','FALSE','TRUE','']);
+    promos.appendRow(['FREESHIP','freeship',0,0,1200,2,'All','','','Free delivery (2+ items over ৳1,200)','FALSE','TRUE','']);
+    promos.getRange('A1:M1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
     promos.setFrozenRows(1);
+  } else {
+    ensurePromoTargetSkuCol_(promos);
   }
 
-  // 5. Orders Tab
-  if (!ss.getSheetByName('Orders')) {
-    createOrdersSheet_(ss);
-  }
+  // 5. Orders Tab (newest orders at Row 2 + PaymentStatus column T)
+  var ordersSheet = ss.getSheetByName('Orders') || createOrdersSheet_(ss);
+  ensureOrdersPaymentCol_(ordersSheet);
 
   // 6. Expenses Tab
   var exp = ss.getSheetByName('Expenses') || ss.insertSheet('Expenses');
@@ -441,7 +685,7 @@ function setupPriyoManSheet() {
     exp.setFrozenRows(1);
   }
 
-  // 7. Settings Tab
+  // 7. Settings Tab (all website texts editable; blank cell hides only that field!)
   var settings = ss.getSheetByName('Settings') || ss.insertSheet('Settings');
   if (settings.getLastRow() === 0) {
     settings.appendRow(['Key (সেটিং নাম)','Value (মান)']);
@@ -469,7 +713,13 @@ function setupPriyoManSheet() {
     settings.appendRow(['copyrightText','© 2026 PriyoMan. All rights reserved.']);
     settings.getRange('A1:B1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF');
     settings.setFrozenRows(1);
+    settings.setColumnWidth(1, 210);
+    settings.setColumnWidth(2, 460);
   }
+  ensureSettingRow_(settings, 'orderAlertEmailEnabled', 'TRUE');
+  ensureSettingRow_(settings, 'adminAlertEmail', 'priyomanfashionbrand21@gmail.com');
+  ensureSettingRow_(settings, 'telegramBotToken', '');
+  ensureSettingRow_(settings, 'telegramChatId', '');
 
   // 8. Automatic Business Hisab Dashboard Tab
   var dash = ss.getSheetByName('Dashboard') || ss.insertSheet('Dashboard', 0);
@@ -479,7 +729,7 @@ function setupPriyoManSheet() {
   dash.getRange('A3:B3').setValues([['Metric (হিসাব)', 'Amount / Count (মোট)']])
     .setFontWeight('bold').setBackground('#F98636').setFontColor('#0E1520');
 
-  dash.getRange('A4:B13').setValues([
+  dash.getRange('A4:B16').setValues([
     ['Total Orders Received (মোট অর্ডার)', '=COUNTA(Orders!B2:B)'],
     ['Pending Orders (পেন্ডিং অর্ডার)', '=COUNTIF(Orders!C2:C,"Pending")'],
     ['Total Sales Revenue (মোট বিক্রি)', '=SUM(Orders!L2:L)-SUM(Orders!N2:N)'],
@@ -489,13 +739,158 @@ function setupPriyoManSheet() {
     ['NET PROFIT (খরচ বাদে আসল লাভ)', '=B8-B9'],
     ['Total Stock Units Left (মোট স্টক পিস)', '=SUM(Inventory!F2:K500)'],
     ['Stock Value (স্টকের কেনা মূল্য)', '=SUMPRODUCT((Inventory!F2:F500+Inventory!G2:G500+Inventory!H2:H500+Inventory!I2:I500+Inventory!J2:J500+Inventory!K2:K500), Inventory!L2:L500)'],
-    ['Active Flash Offers (চালু অফার)', '=COUNTIF(Offers!A2:A100,"TRUE")']
+    ['Active Flash Offers (চালু অফার)', '=COUNTIF(Offers!A2:A100,"TRUE")'],
+    ['Confirmed Orders (কনফার্ম অর্ডার)', '=COUNTIF(Orders!C2:C,"Confirmed")'],
+    ['Paid Orders (পেইড অর্ডার)', '=COUNTIF(Orders!T2:T,"Paid")'],
+    ['Unpaid / Due Orders (বাকি অর্ডার)', '=COUNTIF(Orders!T2:T,"Unpaid")+COUNTIF(Orders!T2:T,"Pending Verify")']
   ]);
   dash.getRange('B6:B10').setNumberFormat('#,##0');
   dash.getRange('B12').setNumberFormat('#,##0');
   dash.getRange('A10:B10').setFontWeight('bold').setBackground('#FFF4EC');
-  dash.setColumnWidth(1, 310);
+  dash.getRange('A15:B15').setFontWeight('bold').setBackground('#ECFDF5');
+  dash.setColumnWidth(1, 320);
   dash.setColumnWidth(2, 160);
 
+  // 9. Quick OrderSearch Tab
+  createOrderSearchSheet_(ss);
+
+  // 10. Complete Guide & Image Safe-Area Tab
+  createGuideSheet_(ss);
+
   applyEasyDropdowns_();
+  clearWebsiteCache_();
+}
+
+function ensureSettingRow_(sheet, key, defaultValue) {
+  var values = sheet.getDataRange().getValues();
+  for (var r = 1; r < values.length; r++) {
+    var existing = String(values[r][0] || '').replace(/\([^)]*\)/g, '').trim();
+    if (existing.toLowerCase() === String(key).toLowerCase()) return;
+  }
+  sheet.appendRow([key, defaultValue]);
+}
+
+function escapeHtml_(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sendOrderAlerts_(ss, o, itemsText, profit) {
+  var cfg = readKeyValues_(ss.getSheetByName('Settings'));
+  var brand = String(cfg.brandName || 'PriyoMan');
+  var cleanPhone = String(o.phone || '').replace(/\D/g, '');
+  var waCustomer = cleanPhone ? 'https://wa.me/' + cleanPhone : '';
+  var sheetUrl = ss.getUrl();
+
+  // 1) FREE Gmail HTML Alert (built-in MailApp, up to 100 free alerts/day!)
+  var emailFlag = String(cfg.orderAlertEmailEnabled || 'TRUE').trim().toUpperCase();
+  var adminEmail = String(cfg.adminAlertEmail || cfg.email || '').trim();
+  if (emailFlag !== 'FALSE' && adminEmail) {
+    var subject = 'New Order ' + (o.orderId || '') + ' — ৳' + Number(o.total || 0) + ' (' + (o.customerName || 'Customer') + ')';
+    var itemsRows = (o.items || []).map(function(i) {
+      return '<tr>' +
+        '<td style="padding:6px 8px;border-bottom:1px solid #eef1f5;">' + escapeHtml_(i.name) + ' (' + escapeHtml_(i.size) + ', ' + escapeHtml_(i.color) + ')</td>' +
+        '<td style="padding:6px 8px;border-bottom:1px solid #eef1f5;text-align:center;">' + Number(i.quantity || 1) + '</td>' +
+        '<td style="padding:6px 8px;border-bottom:1px solid #eef1f5;text-align:right;">৳' + (Number(i.price || 0) * Number(i.quantity || 1)) + '</td>' +
+      '</tr>';
+    }).join('');
+
+    var htmlBody =
+      '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #e5e9f0;border-radius:12px;overflow:hidden;">' +
+        '<div style="background:#141D2B;color:#ffffff;padding:16px 20px;">' +
+          '<h2 style="margin:0;font-size:18px;">' + escapeHtml_(brand) + ' — New Order Alert!</h2>' +
+          '<p style="margin:4px 0 0;color:#F98636;font-size:13px;font-weight:bold;">Order ID: ' + escapeHtml_(o.orderId || '-') + '</p>' +
+        '</div>' +
+        '<div style="padding:18px 20px;color:#141D2B;font-size:13px;line-height:1.5;">' +
+          '<p style="margin:0 0 8px;"><strong>Customer:</strong> ' + escapeHtml_(o.customerName || '-') + '</p>' +
+          '<p style="margin:0 0 8px;"><strong>Phone:</strong> <a href="tel:' + escapeHtml_(o.phone || '') + '">' + escapeHtml_(o.phone || '-') + '</a></p>' +
+          '<p style="margin:0 0 8px;"><strong>Location:</strong> ' + escapeHtml_(o.city || '-') + ' (' + escapeHtml_(o.deliveryZone || '-') + ')</p>' +
+          '<p style="margin:0 0 8px;"><strong>Address:</strong> ' + escapeHtml_(o.address || '-') + '</p>' +
+          '<p style="margin:0 0 8px;"><strong>Payment:</strong> ' + escapeHtml_(o.paymentMethod || 'COD') + (o.trxId ? ' | TrxID: ' + escapeHtml_(o.trxId) : '') + '</p>' +
+          (o.note ? '<p style="margin:0 0 8px;"><strong>Note:</strong> ' + escapeHtml_(o.note) + '</p>' : '') +
+          '<table style="width:100%;border-collapse:collapse;margin:14px 0;font-size:12px;">' +
+            '<thead><tr style="background:#f6f7f9;"><th style="padding:7px 8px;text-align:left;">Item</th><th style="padding:7px 8px;text-align:center;">Qty</th><th style="padding:7px 8px;text-align:right;">Price</th></tr></thead>' +
+            '<tbody>' + itemsRows + '</tbody>' +
+          '</table>' +
+          '<div style="background:#fff7f0;border:1px solid #f5cfb0;border-radius:8px;padding:10px 12px;font-size:13px;">' +
+            '<div>Subtotal: ৳' + Number(o.subtotal || 0) + ' | Discount: -৳' + Number(o.discount || 0) + ' | Delivery: ৳' + Number(o.deliveryFee || 0) + '</div>' +
+            '<div style="margin-top:4px;font-size:16px;font-weight:bold;color:#141D2B;">Total Payable: ৳' + Number(o.total || 0) + '</div>' +
+            '<div style="margin-top:2px;font-size:12px;color:#059669;font-weight:bold;">Estimated Profit: ৳' + Number(profit || 0) + '</div>' +
+          '</div>' +
+          '<div style="margin-top:16px;">' +
+            (waCustomer ? '<a href="' + waCustomer + '" style="display:inline-block;background:#16a34a;color:#fff;padding:9px 14px;border-radius:6px;text-decoration:none;font-weight:bold;margin-right:8px;">Message on WhatsApp</a>' : '') +
+            '<a href="' + sheetUrl + '" style="display:inline-block;background:#141D2B;color:#fff;padding:9px 14px;border-radius:6px;text-decoration:none;font-weight:bold;">Open Google Sheet</a>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    var plainBody = brand + ' New Order: ' + (o.orderId || '') + '\n' +
+      'Customer: ' + (o.customerName || '') + '\n' +
+      'Phone: ' + (o.phone || '') + '\n' +
+      'Address: ' + (o.address || '') + ', ' + (o.city || '') + '\n' +
+      'Payment: ' + (o.paymentMethod || 'COD') + (o.trxId ? ' (' + o.trxId + ')' : '') + '\n' +
+      'Items: ' + itemsText + '\n' +
+      'Total: ৳' + Number(o.total || 0) + ' | Profit: ৳' + Number(profit || 0) + '\n' +
+      (waCustomer ? 'WhatsApp: ' + waCustomer + '\n' : '') +
+      'Sheet: ' + sheetUrl;
+
+    MailApp.sendEmail({
+      to: adminEmail,
+      subject: subject,
+      body: plainBody,
+      htmlBody: htmlBody
+    });
+  }
+
+  // 2) Optional FREE Telegram Instant Phone Push Alert (100% free & unlimited!)
+  var tgToken = String(cfg.telegramBotToken || '').trim();
+  var tgChatId = String(cfg.telegramChatId || '').trim();
+  if (tgToken && tgChatId) {
+    var tgText =
+      '🛍️ ' + brand + ' — NEW ORDER!\n' +
+      'ID: ' + (o.orderId || '-') + '\n' +
+      'Customer: ' + (o.customerName || '-') + '\n' +
+      'Phone: ' + (o.phone || '-') + '\n' +
+      'Location: ' + (o.city || '-') + '\n' +
+      'Address: ' + (o.address || '-') + '\n' +
+      'Payment: ' + (o.paymentMethod || 'COD') + (o.trxId ? ' (' + o.trxId + ')' : '') + '\n' +
+      'Items: ' + itemsText + '\n' +
+      'Total: ৳' + Number(o.total || 0) + ' (Profit: ৳' + Number(profit || 0) + ')' +
+      (waCustomer ? '\nWhatsApp: ' + waCustomer : '');
+
+    UrlFetchApp.fetch('https://api.telegram.org/bot' + encodeURIComponent(tgToken) + '/sendMessage', {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({
+        chat_id: tgChatId,
+        text: tgText,
+        disable_web_page_preview: true
+      }),
+      muteHttpExceptions: true
+    });
+  }
+}
+
+function testOrderAlert() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sample = {
+    orderId: 'PM-TEST01',
+    customerName: 'Test Customer',
+    phone: '+8801604340801',
+    address: 'Rahim Mansion, Bhairab Bazar',
+    city: 'Bhairab, Kishoreganj, Dhaka',
+    deliveryZone: 'Inside Bhairab',
+    paymentMethod: 'COD',
+    items: [{ name: 'Signature Fleece Hoodie', size: 'L', color: 'Black', quantity: 1, price: 1650 }],
+    subtotal: 1650,
+    discount: 0,
+    deliveryFee: 30,
+    total: 1680,
+    note: 'This is a test alert from PriyoMan!'
+  };
+  sendOrderAlerts_(ss, sample, 'Signature Fleece Hoodie (L, Black) x1', 670);
 }

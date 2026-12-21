@@ -9,7 +9,6 @@ import {
   Phone,
   Mail,
   MessageCircle,
-  Database,
   RefreshCw,
   ArrowRight,
   Truck,
@@ -146,6 +145,30 @@ export default function App() {
       });
     return () => {
       active = false;
+    };
+  }, []);
+
+  // Private admin access to Sheet Setup modal (hidden from customers):
+  // Open via ?admin=1, #admin, or Ctrl+Shift+S
+  useEffect(() => {
+    const checkAdminTrigger = () => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('admin') === '1' || window.location.hash === '#admin') {
+        setSetupOpen(true);
+      }
+    };
+    checkAdminTrigger();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        setSetupOpen(true);
+      }
+    };
+    window.addEventListener('hashchange', checkAdminTrigger);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('hashchange', checkAdminTrigger);
+      window.removeEventListener('keydown', onKeyDown);
     };
   }, []);
 
@@ -341,7 +364,10 @@ export default function App() {
   const phoneDisplay = remoteSettings?.phoneDisplay || STORE_CONFIG.phoneDisplay;
   const contactAddress = remoteSettings?.address || STORE_CONFIG.address;
   const contactEmail = remoteSettings?.email || STORE_CONFIG.email;
-  const announcementText = remoteSettings?.announcement || STORE_CONFIG.announcement;
+  const announcementText =
+    remoteSettings?.announcement !== undefined
+      ? remoteSettings.announcement.trim()
+      : STORE_CONFIG.announcement;
   const deliveryFees = {
     inside: remoteSettings?.insideBhairabFee ?? STORE_CONFIG.insideBhairabFee,
     outside: remoteSettings?.outsideBhairabFee ?? STORE_CONFIG.outsideBhairabFee,
@@ -359,25 +385,34 @@ export default function App() {
     }
   };
 
-  const rawTicker = (remoteSettings?.tickerItems ?? STORE_CONFIG.tickerItems).trim();
+  const rawTicker =
+    remoteSettings?.tickerItems !== undefined
+      ? remoteSettings.tickerItems.trim()
+      : STORE_CONFIG.tickerItems.trim();
   const marqueeItems = useMemo(() => {
-    const parsed = rawTicker
+    if (!rawTicker) return [];
+    return rawTicker
       .split('|')
       .map((s) => s.trim())
       .filter(Boolean);
-    return parsed.length > 0
-      ? parsed
-      : STORE_CONFIG.tickerItems
-          .split('|')
-          .map((s) => s.trim())
-          .filter(Boolean);
   }, [rawTicker]);
 
-  const aboutTitle = remoteSettings?.aboutTitle || STORE_CONFIG.aboutTitle;
-  const aboutText = remoteSettings?.aboutText || STORE_CONFIG.aboutText;
-  const footerText = remoteSettings?.footerText || STORE_CONFIG.footerText;
+  const aboutTitle =
+    remoteSettings?.aboutTitle !== undefined
+      ? remoteSettings.aboutTitle.trim()
+      : STORE_CONFIG.aboutTitle;
+  const aboutText =
+    remoteSettings?.aboutText !== undefined
+      ? remoteSettings.aboutText.trim()
+      : STORE_CONFIG.aboutText;
+  const footerText =
+    remoteSettings?.footerText !== undefined
+      ? remoteSettings.footerText.trim()
+      : STORE_CONFIG.footerText;
   const copyrightText =
-    remoteSettings?.copyrightText || `© ${new Date().getFullYear()} ${brandName}. All rights reserved.`;
+    remoteSettings?.copyrightText !== undefined
+      ? remoteSettings.copyrightText.trim()
+      : `© ${new Date().getFullYear()} ${brandName}. All rights reserved.`;
   const facebookUrl = (remoteSettings?.facebookUrl ?? STORE_CONFIG.facebookUrl).trim();
   const instagramUrl = (remoteSettings?.instagramUrl ?? STORE_CONFIG.instagramUrl).trim();
   const tiktokUrl = (remoteSettings?.tiktokUrl ?? STORE_CONFIG.tiktokUrl).trim();
@@ -431,8 +466,8 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F6F7F9] text-[#141D2B]">
-      {/* Slim Dismissible Announcement Bar */}
-      {bannerVisible && (
+      {/* Slim Dismissible Announcement Bar (auto-hides if left empty in Sheet) */}
+      {bannerVisible && announcementText && (
         <div className="relative bg-[#0E1520] px-9 py-2 text-center text-[11px] font-medium text-white/90 sm:text-xs">
           <span className="line-clamp-1">{announcementText}</span>
           <button
@@ -538,7 +573,7 @@ export default function App() {
             </a>
           </nav>
 
-          {/* Zone 3: Refined Light Logo-Matched Cart Action (Glitch/Shake ONLY on Add to Cart) */}
+          {/* Zone 3: Refined Light Logo-Matched Cart Action (Glitch/Shake while Cart has items) */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -549,8 +584,8 @@ export default function App() {
               }}
               aria-label={`Open cart (${bagCount} items)`}
               className={`group pm-btn-shine inline-flex h-9 items-center gap-1.5 rounded-full border border-[#F5C59D] bg-[#FFF7F0] px-3 text-xs font-semibold text-[#141D2B] shadow-[0_1px_4px_rgba(249,134,54,0.14)] hover:border-[#F98636] hover:bg-[#F98636] hover:text-[#0E1520] whitespace-nowrap shrink-0 sm:h-10 sm:gap-2 sm:px-3.5 ${
-                bagBump ? 'pm-bag-bump' : ''
-              }`}
+                bagCount > 0 ? 'pm-cart-active' : ''
+              } ${bagBump ? 'pm-bag-bump' : ''}`}
             >
               <ShoppingCart className="pm-cart-burst-icon h-4 w-4 text-[#E26E1F] transition-colors group-hover:text-[#0E1520]" />
               <span className="pm-cart-burst-icon">Cart</span>
@@ -605,17 +640,6 @@ export default function App() {
                 ))}
               </div>
               <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="py-1">Contact</a>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setSetupOpen(true);
-                }}
-                className="flex items-center gap-2 pt-1 text-left text-xs font-semibold text-[#E26E1F]"
-              >
-                <Database className="h-3.5 w-3.5" />
-                Google Sheet Setup &amp; Image Guide
-              </button>
             </div>
           </div>
         )}
@@ -627,17 +651,19 @@ export default function App() {
         onSelectCategory={(cat) => selectCategory(cat || 'All', 'All', true)}
       />
 
-      {/* Kinetic Ticker Strip */}
-      <div className="overflow-hidden border-b border-[#E2E8F0] bg-white py-3">
-        <div className="pm-marquee-track text-xs font-semibold tracking-wide text-[#334561]">
-          {[...marqueeItems, ...marqueeItems, ...marqueeItems, ...marqueeItems].map((text, idx) => (
-            <span key={idx} className="mx-6 inline-flex items-center gap-6 whitespace-nowrap">
-              <span>{text}</span>
-              <span className="h-1.5 w-1.5 rounded-full bg-[#F98636]" aria-hidden="true" />
-            </span>
-          ))}
+      {/* Kinetic Ticker Strip (auto-hides if left empty in Sheet) */}
+      {marqueeItems.length > 0 && (
+        <div className="overflow-hidden border-b border-[#E2E8F0] bg-white py-3">
+          <div className="pm-marquee-track text-xs font-semibold tracking-wide text-[#334561]">
+            {[...marqueeItems, ...marqueeItems, ...marqueeItems, ...marqueeItems].map((text, idx) => (
+              <span key={idx} className="mx-6 inline-flex items-center gap-6 whitespace-nowrap">
+                <span>{text}</span>
+                <span className="h-1.5 w-1.5 rounded-full bg-[#F98636]" aria-hidden="true" />
+              </span>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Section 2: Quick Category Cards (Auto-Generated from Google Sheet) */}
       <section className="pm-reveal mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8 lg:pt-16">
@@ -706,7 +732,7 @@ export default function App() {
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
             <div className="text-xs font-medium text-[#526075]">
-              Catalog · {dataSource === 'sheet' ? 'Live Google Sheet' : `${products.length} curated styles`}
+              Catalog · {dataSource === 'sheet' ? 'Live Stock' : `${products.length} curated styles`}
             </div>
             <h2 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#141D2B] sm:text-4xl">
               {selectedCategory === 'All' ? 'Featured Collection' : selectedCategory}
@@ -755,11 +781,11 @@ export default function App() {
                 disabled={isRefreshing}
                 onClick={() =>
                   handleSyncFromUrl(getActiveAppsScriptUrl()).catch(() =>
-                    showToast('Sync failed — check Sheet URL', 'error')
+                    showToast('Could not refresh stock — try again', 'error')
                   )
                 }
-                title="Refresh live stock from Google Sheet"
-                aria-label="Refresh live stock from Google Sheet"
+                title="Refresh latest stock"
+                aria-label="Refresh latest stock"
                 className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#D5DCE6] bg-white text-[#141D2B] hover:border-[#141D2B]"
               >
                 <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -1259,14 +1285,6 @@ export default function App() {
                 <MessageCircle className="h-4 w-4" />
                 Chat on WhatsApp
               </a>
-              <button
-                type="button"
-                onClick={() => setSetupOpen(true)}
-                className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/20 px-4 text-xs font-semibold text-white transition-colors hover:bg-white/10"
-              >
-                <Database className="h-4 w-4" />
-                Sheet Setup &amp; Image Guide
-              </button>
             </div>
           </div>
         </div>
@@ -1305,13 +1323,6 @@ export default function App() {
                 >
                   WhatsApp
                 </a>
-                <button
-                  type="button"
-                  onClick={() => setSetupOpen(true)}
-                  className="font-semibold text-[#F98636] transition-colors hover:text-white"
-                >
-                  Sheet Setup &amp; Guide
-                </button>
               </div>
             </div>
 

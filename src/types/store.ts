@@ -123,6 +123,7 @@ export interface PromoCode {
   minOrder: number;
   minQty?: number;
   targetCategory?: string;
+  targetSku?: string;
   startDate?: string;
   endDate?: string;
   label: string;

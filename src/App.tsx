@@ -15,7 +15,9 @@ import {
   Truck,
   ShieldCheck,
   RotateCcw,
+  Zap,
 } from 'lucide-react';
+import { playAddToCartSound, playErrorSound, playSelectSound } from './lib/sounds';
 import { STORE_CONFIG, LOCAL_STORAGE_KEYS } from './config';
 import {
   buildCategoryTree,
@@ -68,6 +70,8 @@ export default function App() {
 
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
+  const [cartInitialStep, setCartInitialStep] = useState<'bag' | 'checkout'>('bag');
+  const [bagBump, setBagBump] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -235,10 +239,11 @@ export default function App() {
     return [...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
   }, [products, selectedCategory, selectedSubcategory, inStockOnly, searchQuery, sortBy]);
 
-  const addToCart = (product: Product, variant: ProductVariant, quantity = 1) => {
+  const addToCart = (product: Product, variant: ProductVariant, quantity = 1, silent = false) => {
     if (variant.stock <= 0) {
+      playErrorSound();
       showToast('This size is currently out of stock');
-      return;
+      return false;
     }
     const key = variant.sku || `${product.id}__${variant.size}__${variant.color}`;
     setCart((prev) => {
@@ -269,7 +274,22 @@ export default function App() {
         },
       ];
     });
-    showToast(`Added ${product.name} (${variant.size}) to bag`);
+    if (!silent) {
+      playAddToCartSound();
+      setBagBump(false);
+      window.setTimeout(() => setBagBump(true), 10);
+      window.setTimeout(() => setBagBump(false), 400);
+      showToast(`Added ${product.name} (${variant.size}) to bag`);
+    }
+    return true;
+  };
+
+  const handleBuyNow = (product: Product, variant: ProductVariant, quantity = 1) => {
+    const ok = addToCart(product, variant, quantity, true);
+    if (!ok) return;
+    playSelectSound();
+    setCartInitialStep('checkout');
+    setCartOpen(true);
   };
 
   const handleOrderConfirmed = (order: OrderSubmission) => {
@@ -447,8 +467,14 @@ export default function App() {
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setCartOpen(true)}
-              className="group inline-flex h-10 items-center gap-2 rounded-lg bg-[#141D2B] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#F98636] hover:text-[#0E1520] whitespace-nowrap shrink-0"
+              onClick={() => {
+                playSelectSound();
+                setCartInitialStep('bag');
+                setCartOpen(true);
+              }}
+              className={`group pm-btn-shine inline-flex h-10 items-center gap-2 rounded-lg bg-[#141D2B] px-4 text-xs font-semibold text-white hover:bg-[#F98636] hover:text-[#0E1520] whitespace-nowrap shrink-0 ${
+                bagBump ? 'pm-bag-bump' : ''
+              }`}
             >
               <ShoppingBag className="h-4 w-4" />
               <span>Bag</span>
@@ -862,8 +888,8 @@ export default function App() {
                       })}
                     </div>
 
-                    {/* Aligned Price & CTA */}
-                    <div className="mt-auto flex items-center justify-between border-t border-[#F1F4F8] pt-4">
+                    {/* Aligned Price & Dual Animated Actions: Add to Cart + Buy Now */}
+                    <div className="mt-auto border-t border-[#F1F4F8] pt-4">
                       <div className="flex items-baseline gap-2">
                         <span className="font-display text-base font-bold text-[#141D2B] tabular-nums">
                           {formatBDT(price)}
@@ -875,13 +901,37 @@ export default function App() {
                         )}
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => setActiveProduct(product)}
-                        className="inline-flex h-9 items-center rounded-lg bg-[#141D2B] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#F98636] hover:text-[#0E1520] whitespace-nowrap shrink-0"
-                      >
-                        Select Size
-                      </button>
+                      {(() => {
+                        const defaultVariant =
+                          activeColor?.sizes.find((v) => v.stock > 0) || activeColor?.sizes[0];
+                        const isOut = !defaultVariant || defaultVariant.stock <= 0;
+                        return (
+                          <div className="mt-3 grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              disabled={isOut}
+                              onClick={() =>
+                                defaultVariant && addToCart(product, defaultVariant, 1)
+                              }
+                              className="pm-btn-shine inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#141D2B] px-2.5 text-[11px] font-semibold text-white hover:bg-[#233047] disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap shrink-0"
+                            >
+                              <ShoppingBag className="h-3.5 w-3.5" />
+                              Add to Cart
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isOut}
+                              onClick={() =>
+                                defaultVariant && handleBuyNow(product, defaultVariant, 1)
+                              }
+                              className="pm-btn-shine inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-[#F98636] px-2.5 text-[11px] font-bold text-[#0E1520] hover:bg-[#E26E1F] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap shrink-0"
+                            >
+                              <Zap className="h-3.5 w-3.5" />
+                              Buy Now
+                            </button>
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 </article>
@@ -1059,11 +1109,13 @@ export default function App() {
         whatsappDigits={whatsappDigits}
         onClose={() => setActiveProduct(null)}
         onAddToCart={addToCart}
+        onBuyNow={handleBuyNow}
       />
 
       {/* Slide-over Cart & Checkout Drawer */}
       <CartDrawer
         open={cartOpen}
+        initialStep={cartInitialStep}
         onClose={() => setCartOpen(false)}
         items={cart}
         promoCodes={promoCodes}

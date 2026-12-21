@@ -1,4 +1,4 @@
-import { useState, FormEvent } from 'react';
+import { useState, useEffect, useMemo, FormEvent } from 'react';
 import {
   X,
   Minus,
@@ -9,14 +9,20 @@ import {
   MessageCircle,
   ArrowLeft,
   ShoppingBag,
+  Check,
+  ShieldCheck,
 } from 'lucide-react';
 import { CartItem, DeliveryZone, OrderSubmission, PromoCode } from '../types/store';
 import { buildWhatsAppOrderUrl, calculateTotals, formatBDT, submitOrderToSheet } from '../lib/sheets';
 import { STORE_CONFIG } from '../config';
+import { BANGLADESH_DIVISIONS } from '../data/bangladeshLocations';
+import { playErrorSound, playOrderSuccessSound, playSelectSound } from '../lib/sounds';
+import { BdFlagIcon, BkashLogoIcon, CodIcon, NagadLogoIcon } from './PaymentIcons';
 import GarmentVisual from './GarmentVisual';
 
 interface CartDrawerProps {
   open: boolean;
+  initialStep?: 'bag' | 'checkout';
   onClose: () => void;
   items: CartItem[];
   promoCodes: PromoCode[];
@@ -33,6 +39,7 @@ interface CartDrawerProps {
 
 export default function CartDrawer({
   open,
+  initialStep = 'bag',
   onClose,
   items,
   promoCodes,
@@ -46,15 +53,17 @@ export default function CartDrawer({
   bkashNumber,
   nagadNumber,
 }: CartDrawerProps) {
-  const [step, setStep] = useState<'bag' | 'checkout' | 'done'>('bag');
+  const [step, setStep] = useState<'bag' | 'checkout' | 'done'>(initialStep);
   const [promoInput, setPromoInput] = useState('');
   const [promoError, setPromoError] = useState('');
-  const [deliveryZone, setDeliveryZone] = useState<DeliveryZone>('inside_dhaka');
 
-  const [customerName, setCustomerName] = useState('');
+  // Contact & Personal Info (clean Bangladesh Checkout structure)
   const [phone, setPhone] = useState('');
-  const [city, setCity] = useState('Dhaka');
+  const [customerName, setCustomerName] = useState('');
   const [address, setAddress] = useState('');
+  const [division, setDivision] = useState('');
+  const [district, setDistrict] = useState('');
+  const [area, setArea] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'COD' | 'bKash' | 'Nagad'>('COD');
   const [trxId, setTrxId] = useState('');
   const [note, setNote] = useState('');
@@ -63,6 +72,28 @@ export default function CartDrawer({
   const [submitError, setSubmitError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<OrderSubmission | null>(null);
   const [sheetSynced, setSheetSynced] = useState(false);
+
+  // Sync step whenever drawer opens (e.g., Buy Now opens straight into Checkout)
+  useEffect(() => {
+    if (open) {
+      setStep((prev) => (prev === 'done' ? initialStep : initialStep));
+      setSubmitError('');
+    }
+  }, [open, initialStep]);
+
+  const selectedDivisionObj = useMemo(
+    () => BANGLADESH_DIVISIONS.find((d) => d.name === division) || null,
+    [division]
+  );
+
+  const selectedDistrictObj = useMemo(
+    () => selectedDivisionObj?.districts.find((d) => d.name === district) || null,
+    [selectedDivisionObj, district]
+  );
+
+  // Automatically determine Inside Dhaka vs Outside Dhaka from selected District
+  const deliveryZone: DeliveryZone =
+    district === 'Dhaka' ? 'inside_dhaka' : 'outside_dhaka';
 
   if (!open) return null;
 
@@ -84,13 +115,16 @@ export default function CartDrawer({
     if (!code) return;
     const match = promoCodes.find((p) => p.code.toUpperCase() === code && p.active);
     if (!match) {
+      playErrorSound();
       setPromoError('Invalid or expired promo code.');
       return;
     }
     if (subtotal < match.minOrder) {
+      playErrorSound();
       setPromoError(`Minimum order ${formatBDT(match.minOrder)} required for ${match.code}.`);
       return;
     }
+    playSelectSound();
     onApplyPromo(match);
     setPromoInput('');
   };
@@ -98,19 +132,42 @@ export default function CartDrawer({
   const handlePlaceOrder = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitError('');
-    if (!customerName.trim() || !phone.trim() || !address.trim()) {
-      setSubmitError('Please fill in your name, phone number, and delivery address.');
+    const digitsPhone = phone.replace(/\D/g, '');
+    if (digitsPhone.length < 10) {
+      playErrorSound();
+      setSubmitError('Please enter a valid Bangladesh mobile number (e.g. 01XXXXXXXXX).');
       return;
     }
+    if (!customerName.trim() || !address.trim()) {
+      playErrorSound();
+      setSubmitError('Please fill in your Full Name and Address.');
+      return;
+    }
+    if (!division || !district) {
+      playErrorSound();
+      setSubmitError('Please select your Division and District.');
+      return;
+    }
+
     setSubmitting(true);
+    const fullPhone = digitsPhone.startsWith('880')
+      ? `+${digitsPhone}`
+      : digitsPhone.startsWith('0')
+        ? `+88${digitsPhone}`
+        : `+880${digitsPhone}`;
+
+    const fullCity = [area && area !== 'Other' ? area : null, district, division]
+      .filter(Boolean)
+      .join(', ');
+
     const orderId = `PM-${String(Math.floor(100000 + Math.random() * 900000))}`;
     const estimatedProfit = Math.max(0, subtotal - discount) - totalCost;
     const order: OrderSubmission = {
       orderId,
       customerName: customerName.trim(),
-      phone: phone.trim(),
+      phone: fullPhone,
       address: address.trim(),
-      city: city.trim() || (deliveryZone === 'inside_dhaka' ? 'Dhaka' : 'Outside Dhaka'),
+      city: fullCity,
       deliveryZone,
       paymentMethod,
       trxId: paymentMethod === 'COD' ? '' : trxId.trim(),
@@ -132,6 +189,7 @@ export default function CartDrawer({
     } catch {
       setSheetSynced(false);
     } finally {
+      playOrderSuccessSound();
       setConfirmedOrder(order);
       onOrderConfirmed(order);
       onApplyPromo(null);
@@ -158,20 +216,23 @@ export default function CartDrawer({
       className="fixed inset-0 z-50 flex justify-end bg-[#0E1520]/60"
       role="dialog"
       aria-modal="true"
-      aria-label="Shopping Bag"
+      aria-label={step === 'checkout' ? 'Checkout' : 'Shopping Bag'}
       onClick={resetAndClose}
     >
       <div
-        className="pm-drawer-in flex h-full w-full max-w-md flex-col bg-white shadow-2xl"
+        className="pm-drawer-in flex h-full w-full max-w-md flex-col bg-[#F4F6F9] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#E5E9F0] px-5 py-4">
+        <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-white px-5 py-4">
           <div className="flex items-center gap-2.5">
             {step === 'checkout' && (
               <button
                 type="button"
-                onClick={() => setStep('bag')}
+                onClick={() => {
+                  playSelectSound();
+                  setStep('bag');
+                }}
                 aria-label="Back to bag"
                 className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#141D2B] hover:bg-[#F1F4F8]"
               >
@@ -182,14 +243,14 @@ export default function CartDrawer({
               {step === 'bag'
                 ? `Your Bag (${items.reduce((s, i) => s + i.quantity, 0)})`
                 : step === 'checkout'
-                  ? 'Delivery & Checkout'
+                  ? 'Checkout'
                   : 'Order Confirmed'}
             </h2>
           </div>
           <button
             type="button"
             onClick={resetAndClose}
-            aria-label="Close bag"
+            aria-label="Close drawer"
             className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#526075] hover:bg-[#F1F4F8] hover:text-[#141D2B]"
           >
             <X className="h-5 w-5" />
@@ -198,10 +259,10 @@ export default function CartDrawer({
 
         {/* Body */}
         {step === 'done' && confirmedOrder ? (
-          <div className="flex flex-1 flex-col justify-between overflow-y-auto p-6">
+          <div className="flex flex-1 flex-col justify-between overflow-y-auto bg-white p-6">
             <div>
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                <CheckCircle2 className="h-6 w-6" />
+              <div className="pm-check-pop flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                <CheckCircle2 className="h-7 w-7" />
               </div>
               <h3 className="mt-4 font-display text-2xl font-bold text-[#141D2B]">
                 Thank you, {confirmedOrder.customerName}
@@ -210,10 +271,17 @@ export default function CartDrawer({
                 Order <span className="font-mono font-semibold text-[#141D2B]">{confirmedOrder.orderId}</span> is confirmed.
                 {sheetSynced
                   ? ' Saved to Google Sheets and stock deducted automatically.'
-                  : ' Tap below to send your order receipt on WhatsApp.'}
+                  : ' Tap below to send your order receipt on WhatsApp for fastest delivery.'}
               </p>
 
-              <div className="mt-6 space-y-2 border-t border-b border-[#E5E9F0] py-4 text-sm">
+              <div className="mt-5 rounded-xl bg-[#F6F7F9] p-4 text-xs text-[#465468] space-y-1">
+                <div><strong className="text-[#141D2B]">Phone:</strong> {confirmedOrder.phone}</div>
+                <div><strong className="text-[#141D2B]">Location:</strong> {confirmedOrder.city}</div>
+                <div><strong className="text-[#141D2B]">Address:</strong> {confirmedOrder.address}</div>
+                <div><strong className="text-[#141D2B]">Payment:</strong> {confirmedOrder.paymentMethod}{confirmedOrder.trxId ? ` (${confirmedOrder.trxId})` : ''}</div>
+              </div>
+
+              <div className="mt-5 space-y-2 border-t border-b border-[#E5E9F0] py-4 text-sm">
                 <div className="flex justify-between text-[#526075]">
                   <span>Items subtotal</span>
                   <span className="font-mono tabular-nums text-[#141D2B]">{formatBDT(confirmedOrder.subtotal)}</span>
@@ -225,7 +293,7 @@ export default function CartDrawer({
                   </div>
                 )}
                 <div className="flex justify-between text-[#526075]">
-                  <span>Delivery ({confirmedOrder.paymentMethod})</span>
+                  <span>Delivery</span>
                   <span className="font-mono tabular-nums text-[#141D2B]">
                     {confirmedOrder.deliveryFee === 0 ? 'Free' : formatBDT(confirmedOrder.deliveryFee)}
                   </span>
@@ -242,7 +310,7 @@ export default function CartDrawer({
                 href={buildWhatsAppOrderUrl(confirmedOrder, whatsappDigits)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+                className="pm-btn-shine flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700"
               >
                 <MessageCircle className="h-4.5 w-4.5" />
                 Send Receipt on WhatsApp
@@ -258,148 +326,317 @@ export default function CartDrawer({
           </div>
         ) : step === 'checkout' ? (
           <form onSubmit={handlePlaceOrder} className="flex flex-1 flex-col overflow-hidden">
-            <div className="flex-1 space-y-4 overflow-y-auto p-5">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#141D2B]">Full Name</label>
-                <input
-                  type="text"
-                  required
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="e.g., Tanvir Ahmed"
-                  className="h-10 w-full rounded-lg border border-[#D5DCE6] px-3 text-sm focus:border-[#141D2B] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#141D2B]">Mobile Number</label>
-                <input
-                  type="tel"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="01XXXXXXXXX"
-                  className="h-10 w-full rounded-lg border border-[#D5DCE6] px-3 text-sm focus:border-[#141D2B] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#141D2B]">Delivery Area</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryZone('inside_dhaka')}
-                    className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
-                      deliveryZone === 'inside_dhaka'
-                        ? 'border-[#141D2B] bg-[#141D2B] text-white'
-                        : 'border-[#D5DCE6] text-[#141D2B] hover:border-[#141D2B]'
-                    }`}
-                  >
-                    Inside Dhaka ({formatBDT(fees?.inside ?? STORE_CONFIG.insideDhakaFee)})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryZone('outside_dhaka')}
-                    className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors ${
-                      deliveryZone === 'outside_dhaka'
-                        ? 'border-[#141D2B] bg-[#141D2B] text-white'
-                        : 'border-[#D5DCE6] text-[#141D2B] hover:border-[#141D2B]'
-                    }`}
-                  >
-                    Outside Dhaka ({formatBDT(fees?.outside ?? STORE_CONFIG.outsideDhakaFee)})
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#141D2B]">District / City</label>
-                <input
-                  type="text"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  placeholder="Dhaka / Bhairab / Kishoreganj"
-                  className="h-10 w-full rounded-lg border border-[#D5DCE6] px-3 text-sm focus:border-[#141D2B] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#141D2B]">Full Delivery Address</label>
-                <textarea
-                  required
-                  rows={2}
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="House, Road, Area / Thana"
-                  className="w-full rounded-lg border border-[#D5DCE6] p-3 text-sm focus:border-[#141D2B] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-[#141D2B]">Payment Method</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['COD', 'bKash', 'Nagad'] as const).map((m) => (
+            <div className="flex-1 space-y-4 overflow-y-auto p-4">
+              {/* Compact Order Preview */}
+              {items.length > 0 && (
+                <div className="rounded-xl border border-[#E5E9F0] bg-white p-3.5 shadow-2xs">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[#141D2B]">
+                    <span>{items.reduce((s, i) => s + i.quantity, 0)} item(s) in order</span>
                     <button
-                      key={m}
                       type="button"
-                      onClick={() => setPaymentMethod(m)}
-                      className={`rounded-lg border px-2 py-2 text-xs font-semibold transition-colors ${
-                        paymentMethod === m
-                          ? 'border-[#141D2B] bg-[#141D2B] text-white'
-                          : 'border-[#D5DCE6] text-[#141D2B] hover:border-[#141D2B]'
-                      }`}
+                      onClick={() => setStep('bag')}
+                      className="text-[#E26E1F] hover:underline"
                     >
-                      {m === 'COD' ? 'Cash on Delivery' : m}
+                      Edit bag
                     </button>
-                  ))}
+                  </div>
+                  <div className="mt-2 max-h-24 space-y-1.5 overflow-y-auto">
+                    {items.map((i) => (
+                      <div key={i.key} className="flex items-center justify-between text-[12px] text-[#526075]">
+                        <span className="truncate pr-2">
+                          {i.name} ({i.size}, {i.color}) × {i.quantity}
+                        </span>
+                        <span className="font-mono font-semibold text-[#141D2B] tabular-nums shrink-0">
+                          {formatBDT(i.price * i.quantity)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
+              )}
+
+              {/* Card 1: Contact (Bangladesh flag +880) */}
+              <div className="rounded-xl border border-[#E5E9F0] bg-white p-4 shadow-2xs">
+                <h3 className="font-display text-sm font-bold text-[#141D2B]">Contact</h3>
+                <label className="mt-3 mb-1.5 block text-xs font-semibold text-[#141D2B]">
+                  Phone number <span className="text-red-500">*</span>
+                </label>
+                <div className="flex gap-2">
+                  <div className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[#D5DCE6] bg-[#F8FAFC] px-2.5 text-xs font-semibold text-[#141D2B]">
+                    <BdFlagIcon />
+                    <span className="font-mono">+880</span>
+                  </div>
+                  <input
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="1XXXXXXXXX"
+                    className="h-11 min-w-0 flex-1 rounded-lg border border-[#D5DCE6] bg-white px-3 font-mono text-sm text-[#141D2B] focus:border-[#F98636] focus:outline-none focus:ring-2 focus:ring-[#F98636]/20"
+                  />
+                </div>
+              </div>
+
+              {/* Card 2: Personal Info + Full Bangladesh Cascading Dropdowns */}
+              <div className="space-y-3.5 rounded-xl border border-[#E5E9F0] bg-white p-4 shadow-2xs">
+                <h3 className="font-display text-sm font-bold text-[#141D2B]">Personal Info</h3>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#141D2B]">
+                    Full Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    placeholder="Your full name"
+                    className="h-11 w-full rounded-lg border border-[#D5DCE6] bg-white px-3 text-sm focus:border-[#F98636] focus:outline-none focus:ring-2 focus:ring-[#F98636]/20"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#141D2B]">
+                    Address <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="House, road, area..."
+                    className="h-11 w-full rounded-lg border border-[#D5DCE6] bg-white px-3 text-sm focus:border-[#F98636] focus:outline-none focus:ring-2 focus:ring-[#F98636]/20"
+                  />
+                </div>
+
+                {/* Division Dropdown (All 8 Divisions of Bangladesh) */}
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#141D2B]">
+                    Division <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    required
+                    value={division}
+                    onChange={(e) => {
+                      playSelectSound();
+                      setDivision(e.target.value);
+                      setDistrict('');
+                      setArea('');
+                    }}
+                    className="h-11 w-full rounded-lg border border-[#D5DCE6] bg-white px-3 text-sm text-[#141D2B] focus:border-[#F98636] focus:outline-none focus:ring-2 focus:ring-[#F98636]/20"
+                  >
+                    <option value="">Select division</option>
+                    {BANGLADESH_DIVISIONS.map((div) => (
+                      <option key={div.name} value={div.name}>
+                        {div.name} Division
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* District Dropdown (All 64 Districts filtered by Division) */}
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#141D2B]">
+                    District <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    required
+                    disabled={!selectedDivisionObj}
+                    value={district}
+                    onChange={(e) => {
+                      playSelectSound();
+                      setDistrict(e.target.value);
+                      setArea('');
+                    }}
+                    className="h-11 w-full rounded-lg border border-[#D5DCE6] bg-white px-3 text-sm text-[#141D2B] focus:border-[#F98636] focus:outline-none focus:ring-2 focus:ring-[#F98636]/20 disabled:bg-[#F4F6F9] disabled:text-[#94A3B8]"
+                  >
+                    <option value="">
+                      {selectedDivisionObj ? 'Select district' : 'Select division first'}
+                    </option>
+                    {selectedDivisionObj?.districts.map((dist) => (
+                      <option key={dist.name} value={dist.name}>
+                        {dist.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Area / Upazila Dropdown */}
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-[#141D2B]">
+                    Area / Upazila
+                  </label>
+                  <select
+                    disabled={!selectedDistrictObj}
+                    value={area}
+                    onChange={(e) => {
+                      playSelectSound();
+                      setArea(e.target.value);
+                    }}
+                    className="h-11 w-full rounded-lg border border-[#D5DCE6] bg-white px-3 text-sm text-[#141D2B] focus:border-[#F98636] focus:outline-none focus:ring-2 focus:ring-[#F98636]/20 disabled:bg-[#F4F6F9] disabled:text-[#94A3B8]"
+                  >
+                    <option value="">
+                      {selectedDistrictObj ? 'Select area / upazila' : 'Select district first'}
+                    </option>
+                    {selectedDistrictObj?.areas.map((a) => (
+                      <option key={a} value={a}>
+                        {a}
+                      </option>
+                    ))}
+                    <option value="Other">Other (written in address)</option>
+                  </select>
+                </div>
+
+                {district && (
+                  <div className="flex items-center justify-between rounded-lg bg-[#F6F7F9] px-3 py-2 text-xs text-[#465468]">
+                    <span>
+                      Delivery zone:{' '}
+                      <strong className="text-[#141D2B]">
+                        {deliveryZone === 'inside_dhaka' ? 'Inside Dhaka' : 'Outside Dhaka'}
+                      </strong>
+                    </span>
+                    <span className="font-mono font-semibold text-[#141D2B]">
+                      {deliveryFee === 0 ? 'Free' : formatBDT(deliveryFee)}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Card 3: Payment (Cash on Delivery, bKash, Nagad with Crisp Brand Icons!) */}
+              <div className="rounded-xl border border-[#E5E9F0] bg-white p-4 shadow-2xs">
+                <h3 className="font-display text-sm font-bold text-[#141D2B]">Payment</h3>
+
+                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  {/* Cash on Delivery */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSelectSound();
+                      setPaymentMethod('COD');
+                    }}
+                    className={`relative flex flex-col items-start justify-between gap-2 rounded-xl border p-3 text-left transition-all duration-200 active:scale-[0.97] ${
+                      paymentMethod === 'COD'
+                        ? 'border-[#141D2B] bg-[#F8FAFC] ring-2 ring-[#141D2B]/10 shadow-xs'
+                        : 'border-[#E2E8F0] bg-white hover:border-[#94A3B8]'
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between gap-1">
+                      <span className="text-[11px] font-bold text-[#141D2B]">Cash on Delivery</span>
+                      {paymentMethod === 'COD' && (
+                        <Check className="pm-check-pop h-3.5 w-3.5 shrink-0 text-[#141D2B]" />
+                      )}
+                    </div>
+                    <CodIcon active={paymentMethod === 'COD'} />
+                  </button>
+
+                  {/* bKash */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSelectSound();
+                      setPaymentMethod('bKash');
+                    }}
+                    className={`relative flex flex-col items-start justify-between gap-2 rounded-xl border p-3 text-left transition-all duration-200 active:scale-[0.97] ${
+                      paymentMethod === 'bKash'
+                        ? 'border-[#E2136E] bg-[#FFF5F9] ring-2 ring-[#E2136E]/15 shadow-xs'
+                        : 'border-[#E2E8F0] bg-white hover:border-[#E2136E]/50'
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between gap-1">
+                      <span className="text-[11px] font-bold text-[#465468]">bKash</span>
+                      {paymentMethod === 'bKash' && (
+                        <Check className="pm-check-pop h-3.5 w-3.5 shrink-0 text-[#E2136E]" />
+                      )}
+                    </div>
+                    <BkashLogoIcon />
+                  </button>
+
+                  {/* Nagad */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playSelectSound();
+                      setPaymentMethod('Nagad');
+                    }}
+                    className={`relative flex flex-col items-start justify-between gap-2 rounded-xl border p-3 text-left transition-all duration-200 active:scale-[0.97] ${
+                      paymentMethod === 'Nagad'
+                        ? 'border-[#F15A24] bg-[#FFF7F3] ring-2 ring-[#F15A24]/15 shadow-xs'
+                        : 'border-[#E2E8F0] bg-white hover:border-[#F15A24]/50'
+                    }`}
+                  >
+                    <div className="flex w-full items-center justify-between gap-1">
+                      <span className="text-[11px] font-bold text-[#465468]">Nagad</span>
+                      {paymentMethod === 'Nagad' && (
+                        <Check className="pm-check-pop h-3.5 w-3.5 shrink-0 text-[#F15A24]" />
+                      )}
+                    </div>
+                    <NagadLogoIcon />
+                  </button>
+                </div>
+
                 {paymentMethod !== 'COD' && (
-                  <div className="mt-2.5 space-y-1.5 rounded-lg bg-[#F6F7F9] p-3 text-xs text-[#465468]">
+                  <div className="pm-fade-up mt-3 space-y-2 rounded-lg border border-[#E5E9F0] bg-[#F8FAFC] p-3 text-xs text-[#465468]">
                     <p>
-                      Send total to <span className="font-mono font-semibold text-[#141D2B]">{payNumber}</span> ({paymentMethod}) and enter TrxID:
+                      Send total <strong className="font-mono text-[#141D2B]">{formatBDT(total)}</strong> via{' '}
+                      <strong>{paymentMethod}</strong> (Send Money) to{' '}
+                      <span className="font-mono font-bold text-[#141D2B]">{payNumber}</span>
                     </p>
                     <input
                       type="text"
                       value={trxId}
                       onChange={(e) => setTrxId(e.target.value)}
-                      placeholder="Transaction ID (optional)"
-                      className="h-9 w-full rounded-md border border-[#D5DCE6] bg-white px-2.5 font-mono text-xs focus:border-[#141D2B] focus:outline-none"
+                      placeholder={`${paymentMethod} Transaction ID (TrxID)`}
+                      className="h-9 w-full rounded-md border border-[#D5DCE6] bg-white px-2.5 font-mono text-xs focus:border-[#F98636] focus:outline-none"
                     />
                   </div>
                 )}
+
+                <div className="mt-3 rounded-lg border border-red-100 bg-red-50/70 px-3 py-2 text-[11px] font-medium leading-relaxed text-[#C22F2F]">
+                  কোন কারণে প্রোডাক্ট রিটার্ন করতে চাইলে ডেলিভারি চার্জ দিয়ে রিটার্ন করতে হবে !
+                </div>
               </div>
 
-              <div>
+              {/* Optional note */}
+              <div className="rounded-xl border border-[#E5E9F0] bg-white p-4 shadow-2xs">
                 <label className="mb-1 block text-xs font-semibold text-[#141D2B]">Order Note (optional)</label>
                 <input
                   type="text"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="Preferred delivery time or fit note"
-                  className="h-10 w-full rounded-lg border border-[#D5DCE6] px-3 text-sm focus:border-[#141D2B] focus:outline-none"
+                  placeholder="Preferred delivery time or size note"
+                  className="h-10 w-full rounded-lg border border-[#D5DCE6] bg-white px-3 text-sm focus:border-[#F98636] focus:outline-none"
                 />
               </div>
 
-              {submitError && <p className="text-xs font-medium text-red-600">{submitError}</p>}
+              {submitError && (
+                <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-700 border border-red-200">
+                  {submitError}
+                </p>
+              )}
             </div>
 
-            <div className="border-t border-[#E5E9F0] bg-[#F8FAFC] p-5">
-              <div className="mb-3 flex items-center justify-between text-sm">
-                <span className="font-medium text-[#526075]">Total payable</span>
+            {/* Sticky Submit Footer */}
+            <div className="border-t border-[#E2E8F0] bg-white p-4">
+              <div className="mb-2.5 flex items-center justify-between text-xs text-[#526075]">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                  {deliveryFee === 0 ? 'Free delivery applied' : `Includes ${formatBDT(deliveryFee)} delivery`}
+                </span>
                 <span className="font-display text-lg font-bold text-[#141D2B] tabular-nums">
                   {formatBDT(total)}
                 </span>
               </div>
               <button
                 type="submit"
-                disabled={submitting}
-                className="flex h-11 w-full items-center justify-center rounded-lg bg-[#F98636] text-sm font-semibold text-[#0E1520] transition-colors hover:bg-[#E26E1F] hover:text-white disabled:opacity-60"
+                disabled={submitting || items.length === 0}
+                className="pm-btn-shine flex h-12 w-full items-center justify-center rounded-xl bg-[#F98636] text-sm font-bold tracking-wide text-[#0E1520] shadow-md hover:bg-[#E26E1F] hover:text-white disabled:opacity-60"
               >
                 {submitting ? 'Confirming Order...' : `Confirm Order · ${formatBDT(total)}`}
               </button>
             </div>
           </form>
         ) : items.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+          <div className="flex flex-1 flex-col items-center justify-center bg-white p-8 text-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#F1F4F8] text-[#526075]">
               <ShoppingBag className="h-6 w-6" />
             </div>
@@ -408,13 +645,13 @@ export default function CartDrawer({
             <button
               type="button"
               onClick={onClose}
-              className="mt-5 rounded-lg bg-[#141D2B] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#233047]"
+              className="pm-btn-shine mt-5 rounded-lg bg-[#141D2B] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#233047]"
             >
               Browse Collection
             </button>
           </div>
         ) : (
-          <>
+          <div className="flex flex-1 flex-col overflow-hidden bg-white">
             <div className="border-b border-[#E5E9F0] bg-[#F8FAFC] px-5 py-2.5 text-xs text-[#465468]">
               {freeShippingApplied ? (
                 <span className="font-medium text-emerald-700">Free delivery unlocked on this order.</span>
@@ -501,12 +738,12 @@ export default function CartDrawer({
                       value={promoInput}
                       onChange={(e) => setPromoInput(e.target.value)}
                       placeholder="Promo code (e.g. PRIYO10)"
-                      className="h-9 w-full rounded-lg border border-[#D5DCE6] bg-white pr-3 pl-8 font-mono text-xs uppercase tracking-wider focus:border-[#141D2B] focus:outline-none"
+                      className="h-9 w-full rounded-lg border border-[#D5DCE6] bg-white pr-3 pl-8 font-mono text-xs uppercase tracking-wider focus:border-[#F98636] focus:outline-none"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="h-9 rounded-lg bg-[#141D2B] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#233047] whitespace-nowrap shrink-0"
+                    className="pm-btn-shine h-9 rounded-lg bg-[#141D2B] px-3.5 text-xs font-semibold text-white hover:bg-[#233047] whitespace-nowrap shrink-0"
                   >
                     Apply
                   </button>
@@ -573,13 +810,16 @@ export default function CartDrawer({
 
               <button
                 type="button"
-                onClick={() => setStep('checkout')}
-                className="mt-4 flex h-11 w-full items-center justify-center rounded-lg bg-[#F98636] text-sm font-semibold text-[#0E1520] transition-colors hover:bg-[#E26E1F] hover:text-white"
+                onClick={() => {
+                  playSelectSound();
+                  setStep('checkout');
+                }}
+                className="pm-btn-shine mt-4 flex h-12 w-full items-center justify-center rounded-xl bg-[#F98636] text-sm font-bold tracking-wide text-[#0E1520] shadow-sm hover:bg-[#E26E1F] hover:text-white"
               >
                 Proceed to Checkout
               </button>
             </div>
-          </>
+          </div>
         )}
       </div>
     </div>

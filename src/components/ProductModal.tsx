@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
-import { X, ShoppingBag, MessageCircle, Check, Minus, Plus } from 'lucide-react';
+import { X, ShoppingBag, MessageCircle, Check, Minus, Plus, Zap } from 'lucide-react';
 import { Product, ProductVariant } from '../types/store';
 import { formatBDT } from '../lib/sheets';
 import { STORE_CONFIG } from '../config';
+import { playSelectSound } from '../lib/sounds';
 import GarmentVisual from './GarmentVisual';
 
 interface ProductModalProps {
@@ -10,6 +11,7 @@ interface ProductModalProps {
   whatsappDigits?: string;
   onClose: () => void;
   onAddToCart: (product: Product, variant: ProductVariant, qty: number) => void;
+  onBuyNow: (product: Product, variant: ProductVariant, qty: number) => void;
 }
 
 export default function ProductModal({
@@ -17,6 +19,7 @@ export default function ProductModal({
   whatsappDigits,
   onClose,
   onAddToCart,
+  onBuyNow,
 }: ProductModalProps) {
   const [colorIdx, setColorIdx] = useState(0);
   const [selectedSize, setSelectedSize] = useState('');
@@ -25,7 +28,6 @@ export default function ProductModal({
 
   useEffect(() => {
     if (!product) return;
-    // Prefer first color that has stock > 0
     const firstInStockColorIdx = Math.max(
       0,
       product.colors.findIndex((c) => c.totalStock > 0)
@@ -46,6 +48,7 @@ export default function ProductModal({
     activeColorObj?.sizes[0];
 
   const handleSelectColor = (idx: number) => {
+    playSelectSound();
     setColorIdx(idx);
     const nextColor = product.colors[idx];
     if (!nextColor) return;
@@ -73,8 +76,13 @@ export default function ProductModal({
     setAdded(true);
     window.setTimeout(() => {
       setAdded(false);
-      onClose();
-    }, 620);
+    }, 900);
+  };
+
+  const handleBuyNow = () => {
+    if (!activeVariant || stock <= 0) return;
+    onBuyNow(product, activeVariant, qty);
+    onClose();
   };
 
   const digits = (whatsappDigits || STORE_CONFIG.whatsappDigits).replace(/\D/g, '');
@@ -91,7 +99,7 @@ export default function ProductModal({
       onClick={onClose}
     >
       <div
-        className="pm-modal-in relative grid w-full max-w-4xl grid-cols-1 overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[90vh] sm:grid-cols-2 sm:rounded-2xl"
+        className="pm-modal-in relative grid w-full max-w-4xl grid-cols-1 overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[92vh] sm:grid-cols-2 sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -103,7 +111,7 @@ export default function ProductModal({
           <X className="h-4.5 w-4.5" />
         </button>
 
-        {/* Left: Product Image Stage (3:4 / 4:5 friendly for apparel) */}
+        {/* Left: Product Image Stage */}
         <div className="relative aspect-[4/4] w-full bg-[#ECEFF3] sm:aspect-auto sm:min-h-[500px]">
           <GarmentVisual
             silhouette={product.silhouette}
@@ -118,8 +126,8 @@ export default function ProductModal({
           )}
         </div>
 
-        {/* Right: Contiguous Purchase Module with Live Per-Size & Per-Color Stock */}
-        <div className="flex max-h-[62vh] flex-col overflow-y-auto p-6 sm:max-h-[90vh] sm:p-8">
+        {/* Right: Contiguous Purchase Module */}
+        <div className="flex max-h-[64vh] flex-col overflow-y-auto p-6 sm:max-h-[92vh] sm:p-8">
           <div className="flex flex-wrap items-center gap-2 text-[12px] font-medium text-[#526075]">
             <span>{product.category}</span>
             <span aria-hidden="true">·</span>
@@ -150,14 +158,14 @@ export default function ProductModal({
             )}
           </div>
 
-          <p className="mt-3.5 text-sm leading-relaxed text-[#465468]">{product.description}</p>
+          <p className="mt-3 text-sm leading-relaxed text-[#465468]">{product.description}</p>
 
-          <div className="mt-3 text-xs text-[#526075]">
+          <div className="mt-2.5 text-xs text-[#526075]">
             Fabric: <span className="font-medium text-[#141D2B]">{product.fabric}</span>
           </div>
 
           {/* Color Swatches */}
-          <div className="mt-5">
+          <div className="mt-4">
             <div className="text-xs font-semibold text-[#141D2B]">
               Color: <span className="font-normal text-[#526075]">{activeColorObj?.color}</span>
             </div>
@@ -190,8 +198,8 @@ export default function ProductModal({
             </div>
           </div>
 
-          {/* Per-Size Selector with exact live Stock from Google Sheet */}
-          <div className="mt-5">
+          {/* Per-Size Selector with exact live Stock */}
+          <div className="mt-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-[#141D2B]">Available Sizes</span>
               <span
@@ -221,14 +229,15 @@ export default function ProductModal({
                     type="button"
                     disabled={out}
                     onClick={() => {
+                      playSelectSound();
                       setSelectedSize(variant.size);
                       setQty(1);
                     }}
-                    className={`relative min-w-[54px] rounded-lg border px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    className={`relative min-w-[54px] rounded-lg border px-3 py-2 text-xs font-semibold transition-all whitespace-nowrap shrink-0 active:scale-95 ${
                       out
                         ? 'cursor-not-allowed border-[#E2E8F0] bg-[#F1F5F9] text-[#94A3B8] line-through'
                         : active
-                          ? 'border-[#141D2B] bg-[#141D2B] text-white'
+                          ? 'border-[#141D2B] bg-[#141D2B] text-white shadow-sm'
                           : 'border-[#D5DCE6] bg-white text-[#141D2B] hover:border-[#141D2B]'
                     }`}
                     title={out ? `${variant.size} — Sold out` : `${variant.size} — ${variant.stock} available`}
@@ -240,18 +249,19 @@ export default function ProductModal({
             </div>
           </div>
 
-          {/* Quantity + Add to Bag */}
-          <div className="mt-6 flex items-center gap-3">
+          {/* Quantity Row */}
+          <div className="mt-5 flex items-center justify-between gap-3">
+            <span className="text-xs font-semibold text-[#141D2B]">Quantity</span>
             <div className="flex items-center rounded-lg border border-[#D5DCE6] bg-[#F8FAFC]">
               <button
                 type="button"
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
                 aria-label="Decrease quantity"
-                className="flex h-11 w-10 items-center justify-center text-[#141D2B] hover:bg-[#E8EDF3]"
+                className="flex h-9 w-9 items-center justify-center text-[#141D2B] hover:bg-[#E8EDF3]"
               >
                 <Minus className="h-3.5 w-3.5" />
               </button>
-              <span className="w-8 text-center font-mono text-sm font-semibold tabular-nums">
+              <span className="w-9 text-center font-mono text-sm font-semibold tabular-nums">
                 {qty}
               </span>
               <button
@@ -259,35 +269,50 @@ export default function ProductModal({
                 disabled={qty >= stock}
                 onClick={() => setQty((q) => Math.min(Math.max(1, stock), q + 1))}
                 aria-label="Increase quantity"
-                className="flex h-11 w-10 items-center justify-center text-[#141D2B] hover:bg-[#E8EDF3] disabled:opacity-40"
+                className="flex h-9 w-9 items-center justify-center text-[#141D2B] hover:bg-[#E8EDF3] disabled:opacity-40"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
+          </div>
 
+          {/* Premium Animated Add to Cart + Buy Now Action Buttons */}
+          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <button
               type="button"
               disabled={stock <= 0}
               onClick={handleAdd}
-              className={`flex h-11 flex-1 items-center justify-center gap-2 rounded-lg px-5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`pm-btn-shine flex h-12 items-center justify-center gap-2 rounded-lg border px-4 text-xs font-bold tracking-wide whitespace-nowrap shrink-0 ${
                 added
-                  ? 'bg-emerald-600 text-white'
+                  ? 'border-emerald-600 bg-emerald-600 text-white'
                   : stock <= 0
-                    ? 'cursor-not-allowed bg-slate-200 text-slate-500'
-                    : 'bg-[#F98636] text-[#0E1520] hover:bg-[#E26E1F] hover:text-white'
+                    ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'
+                    : 'border-[#141D2B] bg-[#141D2B] text-white hover:bg-[#233047]'
               }`}
             >
               {added ? (
                 <>
-                  <Check className="h-4 w-4" /> Added to Bag
+                  <Check className="h-4 w-4 pm-check-pop" /> Added!
                 </>
-              ) : stock <= 0 ? (
-                'Sold Out'
               ) : (
                 <>
-                  <ShoppingBag className="h-4 w-4" /> Add · {formatBDT(price * qty)}
+                  <ShoppingBag className="h-4 w-4" /> Add to Cart
                 </>
               )}
+            </button>
+
+            <button
+              type="button"
+              disabled={stock <= 0}
+              onClick={handleBuyNow}
+              className={`pm-btn-shine flex h-12 items-center justify-center gap-2 rounded-lg px-4 text-xs font-bold tracking-wide whitespace-nowrap shrink-0 shadow-sm ${
+                stock <= 0
+                  ? 'cursor-not-allowed bg-slate-200 text-slate-500'
+                  : 'bg-[#F98636] text-[#0E1520] hover:bg-[#E26E1F] hover:text-white'
+              }`}
+            >
+              <Zap className="h-4 w-4" />
+              Buy Now · {formatBDT(price * qty)}
             </button>
           </div>
 

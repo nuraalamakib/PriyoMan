@@ -99,14 +99,34 @@ export interface CategoryNode {
   subcategories: Array<{ name: string; count: number }>;
 }
 
+export interface OfferCard {
+  id: string;
+  title: string;
+  badge?: string;
+  subtitle: string;
+  discountText?: string;
+  imageUrl?: string;
+  buttonText: string;
+  targetCategory?: string;
+  endDate?: string;
+  accentColor?: 'orange' | 'navy' | 'crimson' | 'emerald';
+  active: boolean;
+}
+
 export type PromoType = 'percent' | 'fixed' | 'freeship';
 
 export interface PromoCode {
   code: string;
   type: PromoType;
   value: number;
+  maxDiscount?: number;
   minOrder: number;
+  minQty?: number;
+  targetCategory?: string;
+  startDate?: string;
+  endDate?: string;
   label: string;
+  showOnSite?: boolean;
   active: boolean;
 }
 
@@ -162,6 +182,7 @@ export interface StoreRemoteSettings {
   insideDhakaFee?: number;
   outsideDhakaFee?: number;
   freeShipThreshold?: number;
+  showDiscountBox?: boolean;
   announcement?: string;
   bkashNumber?: string;
   nagadNumber?: string;
@@ -171,6 +192,7 @@ export interface StoreDataPayload {
   inventoryRows: InventoryRow[];
   products: Product[];
   banners: HeroBanner[];
+  offers: OfferCard[];
   promoCodes: PromoCode[];
   settings?: StoreRemoteSettings;
   source: 'default' | 'sheet' | 'cache';

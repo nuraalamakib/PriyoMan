@@ -32,6 +32,7 @@ import {
   CartItem,
   HeroBanner,
   InventoryRow,
+  OfferCard,
   OrderSubmission,
   Product,
   ProductVariant,
@@ -39,6 +40,7 @@ import {
   StoreRemoteSettings,
 } from './types/store';
 import HeroBannerSlider from './components/HeroBannerSlider';
+import OffersShowcase from './components/OffersShowcase';
 import GarmentVisual from './components/GarmentVisual';
 import ProductModal from './components/ProductModal';
 import CartDrawer from './components/CartDrawer';
@@ -51,6 +53,7 @@ export default function App() {
 
   const [inventoryRows, setInventoryRows] = useState<InventoryRow[]>(initialData.inventoryRows || []);
   const [banners, setBanners] = useState<HeroBanner[]>(initialData.banners);
+  const [offers, setOffers] = useState<OfferCard[]>(initialData.offers || []);
   const [promoCodes, setPromoCodes] = useState<PromoCode[]>(initialData.promoCodes);
   const [remoteSettings, setRemoteSettings] = useState<StoreRemoteSettings | undefined>(initialData.settings);
   const [dataSource, setDataSource] = useState<'default' | 'sheet' | 'cache'>(initialData.source);
@@ -127,6 +130,7 @@ export default function App() {
         if (!active) return;
         setInventoryRows(payload.inventoryRows);
         setBanners(payload.banners);
+        setOffers(payload.offers || []);
         setPromoCodes(payload.promoCodes);
         setRemoteSettings(payload.settings);
         setDataSource(payload.source);
@@ -187,18 +191,20 @@ export default function App() {
     const payload = await fetchStoreFromSheet(url);
     setInventoryRows(payload.inventoryRows);
     setBanners(payload.banners);
+    setOffers(payload.offers || []);
     setPromoCodes(payload.promoCodes);
     setRemoteSettings(payload.settings);
     setDataSource(payload.source);
     setSelectedCategory('All');
     setSelectedSubcategory('All');
-    showToast(`Synced ${payload.products.length} products & ${payload.banners.length} banners`);
+    showToast(`Synced ${payload.products.length} products & ${payload.offers.length} offers`);
   };
 
   const handleResetDefault = () => {
     const def = getDefaultStorePayload();
     setInventoryRows(def.inventoryRows);
     setBanners(def.banners);
+    setOffers(def.offers || []);
     setPromoCodes(def.promoCodes);
     setRemoteSettings(undefined);
     setDataSource('default');
@@ -620,6 +626,12 @@ export default function App() {
           })}
         </div>
       </section>
+
+      {/* Section 2.5: Animated Flash Sale / Offer Photocards (Auto-hides if none active in Sheet) */}
+      <OffersShowcase
+        offers={offers}
+        onSelectCategory={(cat) => selectCategory(cat || 'All', 'All', true)}
+      />
 
       {/* Section 3: Main Product Catalog with Live Per-Size & Per-Color Stock */}
       <main id="shop" className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
@@ -1126,6 +1138,7 @@ export default function App() {
         onRemove={removeCartItem}
         onOrderConfirmed={handleOrderConfirmed}
         fees={deliveryFees}
+        showDiscountBox={remoteSettings?.showDiscountBox ?? true}
         whatsappDigits={whatsappDigits}
         bkashNumber={remoteSettings?.bkashNumber}
         nagadNumber={remoteSettings?.nagadNumber}
@@ -1139,6 +1152,7 @@ export default function App() {
         productCount={products.length}
         variantCount={inventoryRows.length}
         bannerCount={banners.length}
+        offerCount={offers.filter((o) => o.active).length}
         promoCount={promoCodes.filter((p) => p.active).length}
         onSyncUrl={handleSyncFromUrl}
         onResetDefault={handleResetDefault}

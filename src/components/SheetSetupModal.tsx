@@ -14,6 +14,7 @@ import {
   APPS_SCRIPT_CODE,
   generateBannersCSV,
   generateInventoryCSV,
+  generateOffersCSV,
   generatePromosCSV,
   getActiveAppsScriptUrl,
   saveAppsScriptUrl,
@@ -26,6 +27,7 @@ interface SheetSetupModalProps {
   productCount: number;
   variantCount: number;
   bannerCount: number;
+  offerCount: number;
   promoCount: number;
   onSyncUrl: (url: string) => Promise<void>;
   onResetDefault: () => void;
@@ -50,6 +52,7 @@ export default function SheetSetupModal({
   productCount,
   variantCount,
   bannerCount,
+  offerCount,
   promoCount,
   onSyncUrl,
   onResetDefault,
@@ -176,9 +179,12 @@ export default function SheetSetupModal({
                   <div className="text-[11px] text-[#526075]">Hero Banners</div>
                 </div>
                 <div>
-                  <div className="font-display text-2xl font-bold text-[#141D2B] tabular-nums">{promoCount}</div>
-                  <div className="text-[11px] text-[#526075]">Promo Codes</div>
+                  <div className="font-display text-2xl font-bold text-[#141D2B] tabular-nums">{offerCount}</div>
+                  <div className="text-[11px] text-[#526075]">Live Offers</div>
                 </div>
+              </div>
+              <div className="text-[11px] text-[#6B778C]">
+                Active sheet discount rules: <strong className="text-[#141D2B] tabular-nums">{promoCount}</strong>
               </div>
 
               <div className="text-xs text-[#526075]">
@@ -252,15 +258,15 @@ export default function SheetSetupModal({
             <div className="space-y-4">
               <div className="rounded-xl border border-[#E5E9F0] bg-[#F8FAFC] p-4">
                 <h3 className="font-display text-sm font-bold text-[#141D2B]">
-                  7 Automatic Tabs Created For You
+                  8 Automatic Easy Tabs Created For You (Bangla Guide + Dropdowns)
                 </h3>
                 <div className="mt-2 grid grid-cols-1 gap-1.5 text-xs text-[#465468] sm:grid-cols-2">
                   <div><strong className="text-[#141D2B]">Dashboard:</strong> Auto Sales, Cost, Expense &amp; Net Profit</div>
-                  <div><strong className="text-[#141D2B]">Inventory:</strong> 1 row per Color + Size + Live Stock</div>
+                  <div><strong className="text-[#141D2B]">Inventory:</strong> 1 row per Color (S/M/L/XL/XXL/FreeSize)</div>
+                  <div><strong className="text-[#141D2B]">Offers:</strong> Animated Flash Sale &amp; Photocard deals</div>
                   <div><strong className="text-[#141D2B]">Banners:</strong> Hero slider image links &amp; headlines</div>
-                  <div><strong className="text-[#141D2B]">Orders:</strong> Auto-saves orders &amp; deducts Stock!</div>
-                  <div><strong className="text-[#141D2B]">Expenses:</strong> Daily ads, rent, poly bag &amp; salary</div>
-                  <div><strong className="text-[#141D2B]">PromoCodes &amp; Settings:</strong> Discounts, fees, bKash</div>
+                  <div><strong className="text-[#141D2B]">Orders:</strong> Auto-saves orders &amp; deducts exact size!</div>
+                  <div><strong className="text-[#141D2B]">Expenses &amp; Settings:</strong> Costs, fees, showDiscountBox</div>
                 </div>
               </div>
 
@@ -301,28 +307,47 @@ export default function SheetSetupModal({
             <div className="space-y-5 text-xs leading-relaxed text-[#465468]">
               <div>
                 <h3 className="font-display text-sm font-bold text-[#141D2B]">
-                  Easy 1-Row-Per-Size Entry Rule
+                  নতুন সহজ নিয়ম: ৩টি কালার = মাত্র ৩টি লাইন!
                 </h3>
                 <p className="mt-1">
-                  To add 3 sizes of one hoodie (M, L, XL), simply add 3 rows with the exact same{' '}
-                  <code className="font-mono text-[#141D2B]">ProductName</code> and{' '}
-                  <code className="font-mono text-[#141D2B]">Category</code>, changing only{' '}
-                  <code className="font-mono text-[#141D2B]">SKU</code>,{' '}
-                  <code className="font-mono text-[#141D2B]">Size</code>, and{' '}
-                  <code className="font-mono text-[#141D2B]">Stock</code>. The website automatically groups them into one card showing exactly which sizes are available and which are sold out (`Stock = 0`).
+                  একটি Drop Shoulder T-Shirt এর ৩টি কালার থাকলে শুধু <strong>৩টি লাইনে</strong> একই{' '}
+                  <code className="font-mono text-[#141D2B]">ProductName</code> লিখে{' '}
+                  <code className="font-mono text-[#141D2B]">Color</code> বদলান এবং{' '}
+                  <code className="font-mono text-[#141D2B]">S, M, L, XL, XXL</code> ঘরে শুধু স্টক সংখ্যা লিখুন। ওয়েবসাইট অটোমেটিক একটি কার্ডে সব কালার ও সাইজ দেখাবে!
                 </p>
+              </div>
+
+              <div className="rounded-xl border border-[#E5E9F0] bg-[#F8FAFC] p-4 space-y-1.5">
+                <h4 className="font-display text-sm font-bold text-[#141D2B]">
+                  কোন কলামের কী কাজ? (সংক্ষিপ্ত গাইড)
+                </h4>
+                <p><strong className="text-[#141D2B]">Silhouette:</strong> আসল ছবি (ImageURL) না দিলে যে পোশাকের স্যাম্পল ডিজাইন দেখাবে (যেমন: dropshoulder, hoodie)।</p>
+                <p><strong className="text-[#141D2B]">Featured:</strong> <code className="font-mono">TRUE</code> দিলে প্রোডাক্টটি শপ পেজের একদম শুরুতে দেখাবে।</p>
+                <p><strong className="text-[#141D2B]">Badge:</strong> ছবির ওপর ছোট ট্যাগ দেখাবে (যেমন: New Drop, Bestseller, Flash Sale)। খালি রাখলে কিছু দেখাবে না।</p>
+                <p><strong className="text-[#141D2B]">Offers ট্যাব:</strong> যেকোনো Flash Sale বা অ্যানিমেটেড অফার ফটোকার্ড যোগ করুন। <code className="font-mono">Active = FALSE</code> করলে পুরো সেকশন লুকিয়ে যাবে!</p>
+                <p><strong className="text-[#141D2B]">ShowOnSite &amp; showDiscountBox:</strong> ডিসকাউন্ট কোড সব সময় দেখাতে না চাইলে <code className="font-mono">ShowOnSite = FALSE</code> রাখুন; পুরো বক্স লুকাতে Settings ট্যাবে <code className="font-mono">showDiscountBox = FALSE</code> দিন।</p>
               </div>
 
               <div className="flex flex-wrap gap-2.5">
                 <button
                   type="button"
                   onClick={() =>
-                    triggerDownload('PriyoMan_Inventory_Template.csv', generateInventoryCSV(), 'text/csv;charset=utf-8')
+                    triggerDownload('PriyoMan_Inventory_Easy_Template.csv', generateInventoryCSV(), 'text/csv;charset=utf-8')
                   }
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#141D2B] px-4 text-xs font-semibold text-white hover:bg-[#233047]"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  Inventory CSV
+                  Easy Inventory CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    triggerDownload('PriyoMan_Offers_Template.csv', generateOffersCSV(), 'text/csv;charset=utf-8')
+                  }
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#F98636] px-4 text-xs font-semibold text-[#0E1520] hover:bg-[#FBA15E]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Offers / Flash Sale CSV
                 </button>
                 <button
                   type="button"
@@ -337,22 +362,13 @@ export default function SheetSetupModal({
                 <button
                   type="button"
                   onClick={() =>
-                    triggerDownload('PriyoMan_PromoCodes_Template.csv', generatePromosCSV(), 'text/csv;charset=utf-8')
+                    triggerDownload('PriyoMan_Discounts_Template.csv', generatePromosCSV(), 'text/csv;charset=utf-8')
                   }
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#D5DCE6] px-4 text-xs font-semibold text-[#141D2B] hover:bg-[#F6F7F9]"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  PromoCodes CSV
+                  Discounts CSV
                 </button>
-              </div>
-
-              <div className="rounded-xl border border-[#E5E9F0] bg-[#F8FAFC] p-4">
-                <h4 className="font-display text-sm font-bold text-[#141D2B]">
-                  How Business Hisab (Profit) Works Automatically
-                </h4>
-                <p className="mt-1">
-                  Enter each item's purchase cost in <code className="font-mono text-[#141D2B]">BuyCost</code> and daily costs (ads, rent, packaging) in the <code className="font-mono text-[#141D2B]">Expenses</code> tab. Whenever a customer orders on the website, the script saves the order, calculates <strong>Net Profit</strong>, deducts the exact size/color from <code className="font-mono text-[#141D2B]">Inventory</code>, and updates your <code className="font-mono text-[#141D2B]">Dashboard</code> tab automatically.
-                </p>
               </div>
             </div>
           )}

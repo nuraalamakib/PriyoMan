@@ -1,20 +1,22 @@
 /**
- * PriyoMan — Complete Free Business ERP & Storefront Backend (Apps Script)
- * ------------------------------------------------------------------------
+ * PriyoMan — Super-Easy Google Sheets ERP & Storefront Backend (Apps Script v3)
+ * ---------------------------------------------------------------------------
  * Tabs auto-created by setupPriyoManSheet():
  *   1. Dashboard   -> Automatic Sales, Cost, Expenses, Net Profit & Stock Value!
- *   2. Inventory   -> Easy 1 row per Color + Size (with live Stock auto-deduction)
- *   3. Banners     -> Superfast Hero Banner slider links & headlines
- *   4. PromoCodes  -> Discount codes (percent, fixed, freeship)
- *   5. Orders      -> Website orders + Buying Cost + Profit calculation
- *   6. Expenses    -> Daily business costs (Ads, Rent, Packaging, Courier)
- *   7. Settings    -> Store contact, WhatsApp, bKash/Nagad, Delivery charges
+ *   2. Inventory   -> SUPER EASY 1 row per Color (S, M, L, XL, XXL, FreeSize columns!)
+ *                     3 colors of a T-shirt = just 3 rows! (Bangla hints + Dropdowns!)
+ *   3. Offers      -> Animated Flash Sale / Offer photocards + countdown timer!
+ *   4. Banners     -> Superfast Hero Banner slider links & headlines
+ *   5. PromoCodes  -> Strong Discount engine (percent + MaxCap, fixed, freeship, ShowOnSite toggle)
+ *   6. Orders      -> Website orders + automatic stock deduction + Profit calculation
+ *   7. Expenses    -> Daily business costs (Ads, Rent, Packaging, Courier)
+ *   8. Settings    -> Store contact, WhatsApp, bKash/Nagad, Delivery fees & showDiscountBox
  *
  * SETUP IN 3 MINUTES (ZERO CODING):
- * 1. Create a new Google Sheet -> Extensions -> Apps Script.
- * 2. Delete default code, paste this whole script, Save.
- * 3. Pick "setupPriyoManSheet" in the top bar -> Run (allow permission once).
- * 4. Deploy -> New deployment -> Web app:
+ * 1. Open your Google Sheet -> Extensions -> Apps Script.
+ * 2. Replace old code with this whole script -> Save.
+ * 3. Select "setupPriyoManSheet" in the top bar -> Run (allow permission once).
+ * 4. Deploy -> Manage deployments -> Edit (or New deployment) -> Web app:
  *      Execute as: Me
  *      Who has access: Anyone
  * 5. Copy the Web App URL -> paste into website "Sheet Setup" OR src/config.ts
@@ -24,7 +26,12 @@ function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('PriyoMan Business')
     .addItem('Setup / Repair All Tabs', 'setupPriyoManSheet')
+    .addItem('Re-apply Dropdowns & Column Widths', 'applyEasyDropdowns_')
     .addToUi();
+}
+
+function cleanHeaderKey_(raw) {
+  return String(raw || '').replace(/\([^)]*\)/g, '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 }
 
 function doGet(e) {
@@ -37,6 +44,9 @@ function doGet(e) {
   }
   if (action === 'all' || action === 'banners') {
     out.banners = readObjects_(ss.getSheetByName('Banners'));
+  }
+  if (action === 'all' || action === 'offers') {
+    out.offers = readObjects_(ss.getSheetByName('Offers'));
   }
   if (action === 'all' || action === 'promos') {
     out.promoCodes = readObjects_(ss.getSheetByName('PromoCodes'));
@@ -91,36 +101,59 @@ function doPost(e) {
         o.note || ''
       ]);
 
-      // Automatically deduct sold quantity from the exact matching SKU in Inventory!
+      // Smart Stock Deduction: supports BOTH new 1-Row-Per-Color (S/M/L/XL/XXL/FreeSize)
+      // AND legacy 1-Row-Per-Size (Size + Stock) sheets!
       if (invSheet && o.items && o.items.length > 0) {
         var data = invSheet.getDataRange().getValues();
-        var headers = data[0].map(function(h) { return String(h).trim(); });
-        var skuCol = headers.indexOf('SKU');
-        var nameCol = headers.indexOf('ProductName');
-        var colorCol = headers.indexOf('Color');
-        var sizeCol = headers.indexOf('Size');
-        var stockCol = headers.indexOf('Stock');
+        var keys = data[0].map(cleanHeaderKey_);
+        var nameCol = keys.indexOf('productname');
+        var colorCol = keys.indexOf('color');
+        var skuCol = keys.indexOf('sku');
+        var legacySizeCol = keys.indexOf('size');
+        var legacyStockCol = keys.indexOf('stock');
 
-        if (stockCol !== -1) {
-          o.items.forEach(function(item) {
-            for (var r = 1; r < data.length; r++) {
+        var sizeMap = {
+          'S': keys.indexOf('s'),
+          'M': keys.indexOf('m'),
+          'L': keys.indexOf('l'),
+          'XL': keys.indexOf('xl'),
+          'XXL': keys.indexOf('xxl'),
+          'FREE SIZE': keys.indexOf('freesize')
+        };
+        var isMatrix = sizeMap['M'] !== -1 || sizeMap['L'] !== -1;
+
+        o.items.forEach(function(item) {
+          var itemSizeKey = String(item.size || '').trim().toUpperCase();
+          var targetCol = isMatrix ? sizeMap[itemSizeKey] : -1;
+
+          for (var r = 1; r < data.length; r++) {
+            var rowName = nameCol !== -1 ? String(data[r][nameCol]).trim().toLowerCase() : '';
+            var rowColor = colorCol !== -1 ? String(data[r][colorCol]).trim().toLowerCase() : '';
+            var matchProductColor =
+              rowName === String(item.name || '').trim().toLowerCase() &&
+              rowColor === String(item.color || '').trim().toLowerCase();
+
+            if (isMatrix && targetCol !== -1 && matchProductColor) {
+              var cur = Number(data[r][targetCol]) || 0;
+              var next = Math.max(0, cur - Number(item.quantity || 1));
+              invSheet.getRange(r + 1, targetCol + 1).setValue(next);
+              data[r][targetCol] = next;
+              break;
+            }
+
+            if (!isMatrix && legacyStockCol !== -1) {
               var skuMatch = skuCol !== -1 && item.sku && String(data[r][skuCol]).trim() === String(item.sku).trim();
-              var variantMatch =
-                nameCol !== -1 && colorCol !== -1 && sizeCol !== -1 &&
-                String(data[r][nameCol]).trim().toLowerCase() === String(item.name || '').trim().toLowerCase() &&
-                String(data[r][colorCol]).trim().toLowerCase() === String(item.color || '').trim().toLowerCase() &&
-                String(data[r][sizeCol]).trim().toLowerCase() === String(item.size || '').trim().toLowerCase();
-
-              if (skuMatch || variantMatch) {
-                var currentStock = Number(data[r][stockCol]) || 0;
-                var newStock = Math.max(0, currentStock - Number(item.quantity || 1));
-                invSheet.getRange(r + 1, stockCol + 1).setValue(newStock);
-                data[r][stockCol] = newStock;
+              var rowSize = legacySizeCol !== -1 ? String(data[r][legacySizeCol]).trim().toUpperCase() : '';
+              if (skuMatch || (matchProductColor && rowSize === itemSizeKey)) {
+                var curOld = Number(data[r][legacyStockCol]) || 0;
+                var nextOld = Math.max(0, curOld - Number(item.quantity || 1));
+                invSheet.getRange(r + 1, legacyStockCol + 1).setValue(nextOld);
+                data[r][legacyStockCol] = nextOld;
                 break;
               }
             }
-          });
-        }
+          }
+        });
       }
 
       return ContentService
@@ -163,7 +196,8 @@ function readKeyValues_(sheet) {
   var values = sheet.getDataRange().getValues();
   var out = {};
   for (var r = 1; r < values.length; r++) {
-    var k = String(values[r][0] || '').trim();
+    var rawKey = String(values[r][0] || '').trim();
+    var k = rawKey.replace(/\([^)]*\)/g, '').trim();
     if (k) out[k] = values[r][1];
   }
   return out;
@@ -172,62 +206,186 @@ function readKeyValues_(sheet) {
 function createOrdersSheet_(ss) {
   var sheet = ss.insertSheet('Orders');
   sheet.appendRow([
-    'Timestamp','OrderID','Status','CustomerName','Phone','Address','City',
-    'DeliveryZone','PaymentMethod','TrxID','Items','Subtotal','PromoCode',
-    'Discount','DeliveryFee','TotalPayable','ProductCost','NetProfit','Note'
+    'Timestamp (সময়)','OrderID (অর্ডার নং)','Status (স্ট্যাটাস)','CustomerName (ক্রেতার নাম)',
+    'Phone (ফোন)','Address (ঠিকানা)','City (এলাকা/জেলা)','DeliveryZone (ডেলিভারি এরিয়া)',
+    'PaymentMethod (পেমেন্ট)','TrxID (ট্রানজেকশন আইডি)','Items (পণ্য তালিকা)',
+    'Subtotal (মোট দাম)','PromoCode (কোড)','Discount (ছাড়)','DeliveryFee (ডেলিভারি চার্জ)',
+    'TotalPayable (মোট বিল)','ProductCost (কেনা খরচ)','NetProfit (লাভ)','Note (নোট)'
   ]);
-  sheet.getRange('A1:S1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF');
+  sheet.getRange('A1:S1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
   sheet.setFrozenRows(1);
   return sheet;
+}
+
+function applyEasyDropdowns_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var boolRule = SpreadsheetApp.newDataValidation().requireValueInList(['TRUE','FALSE'], true).build();
+
+  // Inventory easy dropdowns (for the new 22-column easy Color-Row layout)
+  var inv = ss.getSheetByName('Inventory');
+  if (inv && inv.getLastColumn() >= 20) {
+    var catRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(['Winter Collection','T-Shirts','Bottoms','Accessories','Panjabi','Shirts'], true)
+      .setAllowInvalid(true).build();
+    var subRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(['Heavyweight Hoodies','Sweatshirts','Jackets & Layers','Drop Shoulder','Polo Shirts','Regular Tees','Joggers','Cargo Pants','Caps & Headwear'], true)
+      .setAllowInvalid(true).build();
+    var colorRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(['Jet Black','Chalk White','Midnight Navy','Espresso Brown','Oxblood Maroon','Forest Green','Deep Olive','Ash Grey','Charcoal','Burnt Ember','Sandstone','Steel Blue','Sky Blue','Mint Green','Cream','Off White','Beige','Khaki','Mustard','Bottle Green','Coffee','Rust','Teal','Lavender','Pink','Red','Maroon','Purple'], true)
+      .setAllowInvalid(true).build();
+    var gsmRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(['180 GSM','200 GSM','210 GSM','220 GSM','230 GSM','240 GSM','260 GSM','280 GSM','310 GSM','320 GSM','340 GSM','360 GSM','380 GSM','400 GSM'], true)
+      .setAllowInvalid(true).build();
+    var silRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(['dropshoulder','hoodie','sweatshirt','polo','jacket','jogger','cap','tote'], true).build();
+    var badgeRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(['New Drop','Bestseller','Limited Run','Hot Sale','Flash Sale','Restocked'], true)
+      .setAllowInvalid(true).build();
+
+    inv.getRange('B2:B500').setDataValidation(catRule);
+    inv.getRange('C2:C500').setDataValidation(subRule);
+    inv.getRange('D2:D500').setDataValidation(colorRule);
+    inv.getRange('P2:P500').setDataValidation(gsmRule);
+    inv.getRange('Q2:Q500').setDataValidation(silRule);
+    inv.getRange('R2:R500').setDataValidation(boolRule);
+    inv.getRange('S2:S500').setDataValidation(badgeRule);
+    inv.getRange('T2:T500').setDataValidation(boolRule);
+    inv.getRange('A1:V1').setWrap(true);
+    inv.setRowHeight(1, 44);
+  }
+
+  // Offers dropdowns
+  var offers = ss.getSheetByName('Offers');
+  if (offers) {
+    var offerBadgeRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(['FLASH SALE','LIMITED OFFER','BUNDLE DEAL','EID SPECIAL','FREE DELIVERY','HOT DEAL'], true)
+      .setAllowInvalid(true).build();
+    var offerCatRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(['All','Winter Collection','T-Shirts','Bottoms','Accessories'], true)
+      .setAllowInvalid(true).build();
+    var themeRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(['orange','navy','crimson','emerald'], true).build();
+    offers.getRange('A2:A100').setDataValidation(boolRule);
+    offers.getRange('C2:C100').setDataValidation(offerBadgeRule);
+    offers.getRange('H2:H100').setDataValidation(offerCatRule);
+    offers.getRange('J2:J100').setDataValidation(themeRule);
+    offers.getRange('A1:J1').setWrap(true);
+    offers.setRowHeight(1, 44);
+  }
+
+  // PromoCodes dropdowns
+  var promos = ss.getSheetByName('PromoCodes');
+  if (promos) {
+    var typeRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(['percent','fixed','freeship'], true).build();
+    var pCatRule = SpreadsheetApp.newDataValidation()
+      .requireValueInList(['All','Winter Collection','T-Shirts','Bottoms','Accessories'], true)
+      .setAllowInvalid(true).build();
+    promos.getRange('B2:B100').setDataValidation(typeRule);
+    promos.getRange('G2:G100').setDataValidation(pCatRule);
+    promos.getRange('K2:L100').setDataValidation(boolRule);
+    promos.getRange('A1:L1').setWrap(true);
+    promos.setRowHeight(1, 44);
+  }
 }
 
 function setupPriyoManSheet() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
 
-  // 1. Inventory tab (Simple 1 row per Color + Size)
+  // 1. SUPER EASY Inventory Tab (1 Row = 1 Color! 3 Colors = Only 3 Rows!)
   var inv = ss.getSheetByName('Inventory') || ss.insertSheet('Inventory');
   if (inv.getLastRow() === 0) {
     inv.appendRow([
-      'SKU','ProductName','Category','Subcategory','Color','ColorHex','Size',
-      'Stock','BuyCost','SellPrice','ComparePrice','ImageURL','Fabric','GSM',
-      'Silhouette','Featured','Badge','Active','Description'
+      'ProductName (প্রোডাক্টের নাম)',
+      'Category (ক্যাটাগরি - অটো বাটন হবে)',
+      'Subcategory (সাব-ক্যাটাগরি)',
+      'Color (রঙের নাম)',
+      'S (স্টক)',
+      'M (স্টক)',
+      'L (স্টক)',
+      'XL (স্টক)',
+      'XXL (স্টক)',
+      'FreeSize (স্টক)',
+      'BuyCost (কেনা দাম - হিসাবের জন্য)',
+      'SellPrice (বিক্রি দাম)',
+      'ComparePrice (আগের দাম - কাটা দাগ)',
+      'ImageURL (ছবির লিংক)',
+      'Fabric (কাপড়ের নাম)',
+      'GSM (কাপড়ের পুরুত্ব)',
+      'Silhouette (ছবি না থাকলে ডিজাইন)',
+      'Featured (আগে দেখাবে?)',
+      'Badge (ছবির ওপরের ট্যাগ)',
+      'Active (ওয়েবসাইটে দেখাবে?)',
+      'Description (প্রোডাক্টের বিবরণ)',
+      'SKU (খালি রাখলে অটো হবে)'
     ]);
     inv.appendRow([
-      'PM-HD-ESP-M','Signature Fleece Hoodie','Winter Collection','Heavyweight Hoodies',
-      'Espresso Brown','#4A2E25','M',5,980,1650,1950,'','100% Cotton Brushed Fleece','380 GSM',
-      'hoodie','TRUE','Bestseller','TRUE','Relaxed drop-shoulder silhouette with brushed fleece.'
+      'Core Drop Shoulder Tee','T-Shirts','Drop Shoulder','Jet Black',
+      '',5,10,4,0,'',340,690,850,'','100% Combed Single Jersey','220 GSM',
+      'dropshoulder','TRUE','New Drop','TRUE','Boxy drop shoulder tee with thick ribbed collar.',''
     ]);
     inv.appendRow([
-      'PM-HD-ESP-L','Signature Fleece Hoodie','Winter Collection','Heavyweight Hoodies',
-      'Espresso Brown','#4A2E25','L',9,980,1650,1950,'','100% Cotton Brushed Fleece','380 GSM',
-      'hoodie','TRUE','Bestseller','TRUE','Relaxed drop-shoulder silhouette with brushed fleece.'
+      'Core Drop Shoulder Tee','T-Shirts','Drop Shoulder','Chalk White',
+      '',8,12,6,2,'',340,690,850,'','100% Combed Single Jersey','220 GSM',
+      'dropshoulder','TRUE','New Drop','TRUE','Boxy drop shoulder tee with thick ribbed collar.',''
     ]);
     inv.appendRow([
-      'PM-HD-ESP-XL','Signature Fleece Hoodie','Winter Collection','Heavyweight Hoodies',
-      'Espresso Brown','#4A2E25','XL',0,980,1650,1950,'','100% Cotton Brushed Fleece','380 GSM',
-      'hoodie','TRUE','Bestseller','TRUE','Relaxed drop-shoulder silhouette with brushed fleece.'
+      'Core Drop Shoulder Tee','T-Shirts','Drop Shoulder','Midnight Navy',
+      '',4,9,0,3,'',340,690,850,'','100% Combed Single Jersey','220 GSM',
+      'dropshoulder','TRUE','New Drop','TRUE','Boxy drop shoulder tee with thick ribbed collar.',''
     ]);
     inv.appendRow([
-      'PM-DS-WHT-L','Core Drop Shoulder Tee','T-Shirts','Drop Shoulder',
-      'Chalk White','#F1F3F5','L',18,340,690,850,'','100% Combed Single Jersey','220 GSM',
-      'dropshoulder','TRUE','','TRUE','Everyday oversized tee with thick 1-inch collar rib.'
+      'Signature Fleece Hoodie','Winter Collection','Heavyweight Hoodies','Espresso Brown',
+      '',4,9,2,0,'',980,1650,1950,'','100% Cotton Brushed Fleece','380 GSM',
+      'hoodie','TRUE','Bestseller','TRUE','Heavyweight brushed fleece hoodie for winter.',''
     ]);
-    inv.getRange('A1:S1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF');
+    inv.getRange('A1:V1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
     inv.setFrozenRows(1);
-
-    var sizeRule = SpreadsheetApp.newDataValidation()
-      .requireValueInList(['XS','S','M','L','XL','XXL','Free Size'], true).build();
-    inv.getRange('G2:G500').setDataValidation(sizeRule);
-    var boolRule = SpreadsheetApp.newDataValidation().requireValueInList(['TRUE','FALSE'], true).build();
-    inv.getRange('P2:P500').setDataValidation(boolRule);
-    inv.getRange('R2:R500').setDataValidation(boolRule);
+    inv.setFrozenColumns(1);
   }
 
-  // 2. Banners tab (Hero slider links)
+  // 2. Offers Tab (Animated Flash Sale & Photocard Offers — Turn ON/OFF anytime!)
+  var offers = ss.getSheetByName('Offers') || ss.insertSheet('Offers');
+  if (offers.getLastRow() === 0) {
+    offers.appendRow([
+      'Active (দেখাবে? হ্যাঁ/না)',
+      'Title (অফারের নাম)',
+      'Badge (ছোট ট্যাগ)',
+      'DiscountText (ছাড়ের লেখা)',
+      'Subtitle (বিস্তারিত লেখা)',
+      'ImageURL (অফার ছবির লিংক)',
+      'ButtonText (বাটনের লেখা)',
+      'TargetCategory (কোন ক্যাটাগরি খুলবে)',
+      'EndDate (শেষ তারিখ YYYY-MM-DD)',
+      'AccentColor (রঙের থিম)'
+    ]);
+    offers.appendRow([
+      'FALSE','Winter Hoodie Flash Sale','FLASH SALE','UP TO 18% OFF',
+      'Heavyweight 380 GSM fleece hoodies — limited sizes available.','',
+      'Shop Hoodies','Winter Collection','2026-12-31','orange'
+    ]);
+    offers.appendRow([
+      'FALSE','Drop Shoulder Combo Deal','BUNDLE DEAL','SAVE ৳200',
+      'Pick any 2+ combed cotton drop shoulder tees today.','',
+      'Explore T-Shirts','T-Shirts','','navy'
+    ]);
+    offers.getRange('A1:J1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
+    offers.setFrozenRows(1);
+  }
+
+  // 3. Banners Tab (Hero slider links)
   var banners = ss.getSheetByName('Banners') || ss.insertSheet('Banners');
   if (banners.getLastRow() === 0) {
     banners.appendRow([
-      'SlideNo','ImageURL','MobileImageURL','Kicker','Title','Subtitle','ButtonText','TargetCategory','Active'
+      'SlideNo (স্লাইড নং)',
+      'ImageURL (ডেস্কটপ ব্যানার লিংক)',
+      'MobileImageURL (মোবাইল ব্যানার লিংক)',
+      'Kicker (ছোট লেখা)',
+      'Title (বড় শিরোনাম)',
+      'Subtitle (বিস্তারিত লেখা)',
+      'ButtonText (বাটনের লেখা)',
+      'TargetCategory (কোন ক্যাটাগরি খুলবে)',
+      'Active (দেখাবে?)'
     ]);
     banners.appendRow([
       1,'','','Winter Collection · Made from Bangladesh','Wear Your Confidence.',
@@ -235,44 +393,57 @@ function setupPriyoManSheet() {
       'Shop Winter Collection','Winter Collection','TRUE'
     ]);
     banners.appendRow([
-      2,'','','Everyday Essentials','Boxy Drop Shoulder Tees.',
-      '220 GSM combed cotton with crisp ribbed collars.',
-      'Explore T-Shirts','T-Shirts','TRUE'
+      2,'','','Fast Delivery Across Bangladesh','Inside Bhairab ৳30, Outside ৳130.',
+      'Free nationwide delivery on orders over ৳2,500.',
+      'Shop All Products','All','TRUE'
     ]);
-    banners.getRange('A1:I1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF');
+    banners.getRange('A1:I1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
     banners.setFrozenRows(1);
   }
 
-  // 3. PromoCodes tab
+  // 4. Strong PromoCodes / Discount Tab (ShowOnSite = FALSE keeps codes secret!)
   var promos = ss.getSheetByName('PromoCodes') || ss.insertSheet('PromoCodes');
   if (promos.getLastRow() === 0) {
-    promos.appendRow(['Code','Type','Value','MinOrder','Label','Active']);
-    promos.appendRow(['PRIYO10','percent',10,0,'10% off your order','TRUE']);
-    promos.appendRow(['WINTER200','fixed',200,1500,'200 BDT off orders over 1,500','TRUE']);
-    promos.appendRow(['FREESHIP','freeship',0,1200,'Free delivery over 1,200','TRUE']);
-    promos.getRange('A1:F1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF');
+    promos.appendRow([
+      'Code (ডিসকাউন্ট কোড)',
+      'Type (ধরন: percent/fixed/freeship)',
+      'Value (ছাড়ের মান)',
+      'MaxDiscount (সর্বোচ্চ ছাড় টাকা)',
+      'MinOrder (সর্বনিম্ন অর্ডার টাকা)',
+      'MinQty (সর্বনিম্ন পিস সংখ্যা)',
+      'TargetCategory (কোন ক্যাটাগরিতে)',
+      'StartDate (শুরু তারিখ)',
+      'EndDate (শেষ তারিখ)',
+      'Label (অফারের বিবরণ)',
+      'ShowOnSite (কার্টে দেখাবে?)',
+      'Active (চালু আছে?)'
+    ]);
+    promos.appendRow(['PRIYO10','percent',10,500,0,1,'All','','','10% off (up to ৳500)','FALSE','TRUE']);
+    promos.appendRow(['WINTER200','fixed',200,0,1500,1,'Winter Collection','','','৳200 off Winter orders over ৳1,500','FALSE','TRUE']);
+    promos.appendRow(['FREESHIP','freeship',0,0,1200,2,'All','','','Free delivery (2+ items over ৳1,200)','FALSE','TRUE']);
+    promos.getRange('A1:L1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
     promos.setFrozenRows(1);
   }
 
-  // 4. Orders tab
+  // 5. Orders Tab
   if (!ss.getSheetByName('Orders')) {
     createOrdersSheet_(ss);
   }
 
-  // 5. Expenses tab
+  // 6. Expenses Tab
   var exp = ss.getSheetByName('Expenses') || ss.insertSheet('Expenses');
   if (exp.getLastRow() === 0) {
-    exp.appendRow(['Date','Category','Description','Amount']);
+    exp.appendRow(['Date (তারিখ)','Category (খাত)','Description (বিবরণ)','Amount (টাকা)']);
     exp.appendRow([new Date(),'Facebook Ads','Winter Hoodie Boost (Example)',500]);
     exp.appendRow([new Date(),'Packaging','Poly bags & tags (Example)',350]);
-    exp.getRange('A1:D1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF');
+    exp.getRange('A1:D1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
     exp.setFrozenRows(1);
   }
 
-  // 6. Settings tab
+  // 7. Settings Tab
   var settings = ss.getSheetByName('Settings') || ss.insertSheet('Settings');
   if (settings.getLastRow() === 0) {
-    settings.appendRow(['Key','Value']);
+    settings.appendRow(['Key (সেটিং নাম)','Value (মান)']);
     settings.appendRow(['brandName','PriyoMan']);
     settings.appendRow(['tagline','Wear Your Confidence']);
     settings.appendRow(['whatsapp','8801604340801']);
@@ -282,6 +453,7 @@ function setupPriyoManSheet() {
     settings.appendRow(['insideBhairabFee',30]);
     settings.appendRow(['outsideBhairabFee',130]);
     settings.appendRow(['freeShipThreshold',2500]);
+    settings.appendRow(['showDiscountBox','TRUE']);
     settings.appendRow(['bkashNumber','01604340801']);
     settings.appendRow(['nagadNumber','01604340801']);
     settings.appendRow(['announcement','Winter Hoodie Drop · Inside Bhairab ৳30 · Outside ৳130 · Free delivery over ৳2,500']);
@@ -289,30 +461,31 @@ function setupPriyoManSheet() {
     settings.setFrozenRows(1);
   }
 
-  // 7. Automatic Business Hisab Dashboard tab
+  // 8. Automatic Business Hisab Dashboard Tab
   var dash = ss.getSheetByName('Dashboard') || ss.insertSheet('Dashboard', 0);
   dash.clear();
-  dash.getRange('A1:C1').merge().setValue('PRIYOMAN — BUSINESS HISAB & PROFIT DASHBOARD')
+  dash.getRange('A1:C1').merge().setValue('PRIYOMAN — BUSINESS HISAB & PROFIT DASHBOARD (অটো হিসাব)')
     .setFontWeight('bold').setFontSize(13).setBackground('#141D2B').setFontColor('#FFFFFF');
-  dash.getRange('A3:B3').setValues([['Metric', 'Amount / Count']])
+  dash.getRange('A3:B3').setValues([['Metric (হিসাব)', 'Amount / Count (মোট)']])
     .setFontWeight('bold').setBackground('#F98636').setFontColor('#0E1520');
 
   dash.getRange('A4:B13').setValues([
-    ['Total Orders Received', '=COUNTA(Orders!B2:B)'],
-    ['Pending Orders', '=COUNTIF(Orders!C2:C,"Pending")'],
-    ['Total Sales Revenue (BDT)', '=SUM(Orders!L2:L)-SUM(Orders!N2:N)'],
-    ['Total Product Cost (COGS)', '=SUM(Orders!Q2:Q)'],
-    ['Gross Profit (Orders)', '=SUM(Orders!R2:R)'],
-    ['Total Business Expenses', '=SUM(Expenses!D2:D)'],
-    ['NET PROFIT (After Expenses)', '=B8-B9'],
-    ['Total Stock Units Left', '=SUM(Inventory!H2:H)'],
-    ['Stock Value (Buy Cost)', '=SUMPRODUCT(Inventory!H2:H, Inventory!I2:I)'],
-    ['Low Stock Variants (<= 3)', '=COUNTIFS(Inventory!H2:H,"<=3",Inventory!R2:R,"TRUE")']
+    ['Total Orders Received (মোট অর্ডার)', '=COUNTA(Orders!B2:B)'],
+    ['Pending Orders (পেন্ডিং অর্ডার)', '=COUNTIF(Orders!C2:C,"Pending")'],
+    ['Total Sales Revenue (মোট বিক্রি)', '=SUM(Orders!L2:L)-SUM(Orders!N2:N)'],
+    ['Total Product Cost (মোট কেনা খরচ)', '=SUM(Orders!Q2:Q)'],
+    ['Gross Profit (মোট লাভ)', '=SUM(Orders!R2:R)'],
+    ['Total Business Expenses (ব্যবসার খরচ)', '=SUM(Expenses!D2:D)'],
+    ['NET PROFIT (খরচ বাদে আসল লাভ)', '=B8-B9'],
+    ['Total Stock Units Left (মোট স্টক পিস)', '=SUM(Inventory!E2:J500)'],
+    ['Stock Value (স্টকের কেনা মূল্য)', '=SUMPRODUCT((Inventory!E2:E500+Inventory!F2:F500+Inventory!G2:G500+Inventory!H2:H500+Inventory!I2:I500+Inventory!J2:J500), Inventory!K2:K500)'],
+    ['Active Flash Offers (চালু অফার)', '=COUNTIF(Offers!A2:A100,"TRUE")']
   ]);
   dash.getRange('B6:B10').setNumberFormat('#,##0');
   dash.getRange('B12').setNumberFormat('#,##0');
   dash.getRange('A10:B10').setFontWeight('bold').setBackground('#FFF4EC');
-  dash.setColumnWidth(1, 260);
+  dash.setColumnWidth(1, 310);
   dash.setColumnWidth(2, 160);
+
+  applyEasyDropdowns_();
 }
-`;

@@ -13,7 +13,13 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { CartItem, DeliveryZone, OrderSubmission, PromoCode } from '../types/store';
-import { buildWhatsAppOrderUrl, calculateTotals, formatBDT, submitOrderToSheet } from '../lib/sheets';
+import {
+  buildWhatsAppOrderUrl,
+  calculateTotals,
+  evaluateDiscountCode,
+  formatBDT,
+  submitOrderToSheet,
+} from '../lib/sheets';
 import { STORE_CONFIG } from '../config';
 import { BANGLADESH_DIVISIONS } from '../data/bangladeshLocations';
 import { playErrorSound, playOrderSuccessSound, playSelectSound } from '../lib/sounds';
@@ -32,6 +38,7 @@ interface CartDrawerProps {
   onRemove: (key: string) => void;
   onOrderConfirmed: (order: OrderSubmission) => void;
   fees?: { inside?: number; outside?: number; freeThreshold?: number };
+  showDiscountBox?: boolean;
   whatsappDigits?: string;
   bkashNumber?: string;
   nagadNumber?: string;
@@ -49,6 +56,7 @@ export default function CartDrawer({
   onRemove,
   onOrderConfirmed,
   fees,
+  showDiscountBox = true,
   whatsappDigits,
   bkashNumber,
   nagadNumber,
@@ -107,27 +115,33 @@ export default function CartDrawer({
   const totalCost = items.reduce((sum, i) => sum + (i.buyCost || 0) * i.quantity, 0);
   const freeThreshold = fees?.freeThreshold ?? STORE_CONFIG.freeDeliveryThreshold;
   const remainingForFree = Math.max(0, freeThreshold - subtotal);
-  const { discount, deliveryFee, total, freeShippingApplied } = calculateTotals(
+  const { discount, deliveryFee, total, freeShippingApplied, discountInvalidReason } = calculateTotals(
     subtotal,
     deliveryZone,
     appliedPromo,
-    fees
+    fees,
+    items
   );
+
+  const visibleOffersInCart = showDiscountBox
+    ? promoCodes.filter((p) => p.active && p.showOnSite)
+    : [];
 
   const handleApplyPromo = (e: FormEvent) => {
     e.preventDefault();
     setPromoError('');
     const code = promoInput.trim().toUpperCase();
     if (!code) return;
-    const match = promoCodes.find((p) => p.code.toUpperCase() === code && p.active);
+    const match = promoCodes.find((p) => p.code.toUpperCase() === code);
     if (!match) {
       playErrorSound();
       setPromoError('Invalid or expired code.');
       return;
     }
-    if (subtotal < match.minOrder) {
+    const check = evaluateDiscountCode(match, items, subtotal);
+    if (!check.valid) {
       playErrorSound();
-      setPromoError(`Minimum order ${formatBDT(match.minOrder)} required.`);
+      setPromoError(check.reason || 'Code is not eligible for this cart.');
       return;
     }
     playSelectSound();
@@ -759,40 +773,71 @@ export default function CartDrawer({
             </div>
 
             <div className="border-t border-[#E5E9F0] bg-[#F8FAFC] p-5">
-              <form onSubmit={handleApplyPromo} className="mb-3">
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Tag className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#6B778C]" />
-                    <input
-                      type="text"
-                      value={promoInput}
-                      onChange={(e) => setPromoInput(e.target.value)}
-                      placeholder="Discount code"
-                      aria-label="Discount code"
-                      className="h-9 w-full rounded-lg border border-[#D5DCE6] bg-white pr-3 pl-8 font-mono text-xs uppercase tracking-wider focus:border-[#F98636] focus:outline-none"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="pm-btn-shine h-9 rounded-lg bg-[#141D2B] px-3.5 text-xs font-semibold text-white hover:bg-[#233047] whitespace-nowrap shrink-0"
-                  >
-                    Apply
-                  </button>
-                </div>
-                {promoError && <p className="mt-1.5 text-[11px] font-medium text-red-600">{promoError}</p>}
-                {appliedPromo && (
-                  <div className="mt-1.5 flex items-center justify-between text-[11px] font-medium text-emerald-700">
-                    <span>Discount applied — {appliedPromo.label}</span>
+              {showDiscountBox && (
+                <form onSubmit={handleApplyPromo} className="mb-3">
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Tag className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#6B778C]" />
+                      <input
+                        type="text"
+                        value={promoInput}
+                        onChange={(e) => setPromoInput(e.target.value)}
+                        placeholder="Discount code"
+                        aria-label="Discount code"
+                        className="h-9 w-full rounded-lg border border-[#D5DCE6] bg-white pr-3 pl-8 font-mono text-xs uppercase tracking-wider focus:border-[#F98636] focus:outline-none"
+                      />
+                    </div>
                     <button
-                      type="button"
-                      onClick={() => onApplyPromo(null)}
-                      className="underline hover:text-emerald-900"
+                      type="submit"
+                      className="pm-btn-shine h-9 rounded-lg bg-[#141D2B] px-3.5 text-xs font-semibold text-white hover:bg-[#233047] whitespace-nowrap shrink-0"
                     >
-                      Remove
+                      Apply
                     </button>
                   </div>
-                )}
-              </form>
+                  {promoError && <p className="mt-1.5 text-[11px] font-medium text-red-600">{promoError}</p>}
+                  {appliedPromo ? (
+                    <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-medium">
+                      {discountInvalidReason ? (
+                        <span className="text-amber-700">{discountInvalidReason}</span>
+                      ) : (
+                        <span className="text-emerald-700">Discount applied — {appliedPromo.label}</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onApplyPromo(null)}
+                        className="shrink-0 text-[#526075] underline hover:text-[#141D2B]"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : (
+                    visibleOffersInCart.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {visibleOffersInCart.slice(0, 3).map((offer) => (
+                          <button
+                            key={offer.code}
+                            type="button"
+                            onClick={() => {
+                              const check = evaluateDiscountCode(offer, items, subtotal);
+                              if (!check.valid) {
+                                playErrorSound();
+                                setPromoError(check.reason || 'Add more items for this offer.');
+                                return;
+                              }
+                              playSelectSound();
+                              setPromoError('');
+                              onApplyPromo(offer);
+                            }}
+                            className="rounded-md border border-[#F98636]/40 bg-[#FFF4EC] px-2 py-1 text-[10px] font-semibold text-[#C85A11] hover:bg-[#F98636] hover:text-[#0E1520] transition-colors"
+                          >
+                            {offer.label} · Tap to apply
+                          </button>
+                        ))}
+                      </div>
+                    )
+                  )}
+                </form>
+              )}
 
               <div className="space-y-1.5 text-xs">
                 <div className="flex justify-between text-[#526075]">

@@ -1,4 +1,4 @@
-import { HeroBanner, InventoryRow, PromoCode } from '../types/store';
+import { HeroBanner, InventoryRow, OfferCard, PromoCode } from '../types/store';
 
 export const DEFAULT_BANNERS: HeroBanner[] = [
   {
@@ -684,29 +684,66 @@ export const DEFAULT_INVENTORY_ROWS: InventoryRow[] = [
   },
 ];
 
+export const DEFAULT_OFFERS: OfferCard[] = [
+  {
+    id: 'offer-flash-1',
+    title: 'Winter Hoodie Flash Sale',
+    badge: 'FLASH SALE',
+    subtitle: 'Heavyweight 380 GSM fleece hoodies — limited sizes available from Bhairab.',
+    discountText: 'UP TO 18% OFF',
+    buttonText: 'Shop Hoodies',
+    targetCategory: 'Winter Collection',
+    accentColor: 'orange',
+    active: false, // Turn TRUE in Google Sheet "Offers" tab anytime you want to show it!
+  },
+  {
+    id: 'offer-bundle-2',
+    title: 'Drop Shoulder Combo Deal',
+    badge: 'BUNDLE DEAL',
+    subtitle: 'Pick any 2+ combed cotton drop shoulder tees and enjoy easy delivery.',
+    discountText: 'SAVE ৳200',
+    buttonText: 'Explore T-Shirts',
+    targetCategory: 'T-Shirts',
+    accentColor: 'navy',
+    active: false, // Turn TRUE in Google Sheet "Offers" tab anytime you want to show it!
+  },
+];
+
 export const DEFAULT_PROMO_CODES: PromoCode[] = [
   {
     code: 'PRIYO10',
     type: 'percent',
     value: 10,
+    maxDiscount: 500,
     minOrder: 0,
-    label: '10% off your order',
+    minQty: 1,
+    targetCategory: 'All',
+    label: '10% off (up to ৳500)',
+    showOnSite: false,
     active: true,
   },
   {
     code: 'WINTER200',
     type: 'fixed',
     value: 200,
+    maxDiscount: 0,
     minOrder: 1500,
-    label: '৳200 off orders over ৳1,500',
+    minQty: 1,
+    targetCategory: 'Winter Collection',
+    label: '৳200 off Winter orders over ৳1,500',
+    showOnSite: false,
     active: true,
   },
   {
     code: 'FREESHIP',
     type: 'freeship',
     value: 0,
+    maxDiscount: 0,
     minOrder: 1200,
-    label: 'Free delivery over ৳1,200',
+    minQty: 2,
+    targetCategory: 'All',
+    label: 'Free delivery (2+ items over ৳1,200)',
+    showOnSite: false,
     active: true,
   },
 ];

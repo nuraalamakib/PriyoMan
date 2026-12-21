@@ -1062,29 +1062,64 @@ export default function App() {
           </div>
         </div>
 
-        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:gap-16 lg:px-8 lg:py-20">
-          <div className="flex flex-col justify-center lg:col-span-6">
-            <div className="text-xs font-medium text-[#E26E1F]">About {brandName}</div>
-            <h2
-              className="mt-2 font-display text-3xl font-bold tracking-tight text-[#141D2B] sm:text-4xl"
-              style={{ textWrap: 'balance' }}
-            >
-              {aboutTitle}
-            </h2>
-            <p className="mt-4 text-[15px] leading-relaxed text-[#465468]">
-              {aboutText}
-            </p>
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-16">
+          <div className="flex flex-col justify-between rounded-2xl border border-[#F5CFB0] bg-gradient-to-br from-[#FFF7F0] via-[#FFF2E6] to-[#FFE8D4] p-7 text-[#141D2B] shadow-sm sm:p-8 lg:col-span-6">
+            <div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#E26E1F]">
+                  <span className="h-2 w-2 rounded-full bg-[#F98636]" aria-hidden="true" />
+                  About {brandName}
+                </div>
+                <img
+                  src={STORE_CONFIG.logoPath}
+                  alt={brandName}
+                  className="h-8 w-8 rounded-md border border-[#F5CFB0] object-cover shadow-xs"
+                />
+              </div>
+              <h2
+                className="mt-3 font-display text-2xl font-bold tracking-tight text-[#141D2B] sm:text-3xl"
+                style={{ textWrap: 'balance' }}
+              >
+                {aboutTitle}
+              </h2>
+              <p className="mt-3.5 text-sm leading-relaxed text-[#42352B] sm:text-[15px]">
+                {aboutText}
+              </p>
+            </div>
+
+            <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[#ECC3A0] pt-5">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-[#5A4231]">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#E26E1F]" />
+                  Quality Checked
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Truck className="h-3.5 w-3.5 text-[#E26E1F]" />
+                  Nationwide COD
+                </span>
+              </div>
+              <a
+                href="#shop"
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#141D2B] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#E26E1F]"
+              >
+                Explore Collection
+                <ArrowRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
           </div>
 
           <div
             id="contact"
-            className="flex flex-col justify-between rounded-2xl bg-[#141D2B] p-8 text-white lg:col-span-6"
+            className="flex flex-col justify-between rounded-2xl bg-[#141D2B] p-7 text-white shadow-sm sm:p-8 lg:col-span-6"
           >
             <div>
-              <div className="text-xs font-medium text-[#F98636]">Office &amp; Display Center</div>
-              <h3 className="mt-2 font-display text-2xl font-bold">Visit or Order Directly</h3>
+              <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#F98636]">
+                <span className="h-2 w-2 rounded-full bg-[#F98636]" aria-hidden="true" />
+                Office &amp; Display Center
+              </div>
+              <h3 className="mt-3 font-display text-2xl font-bold sm:text-3xl">Visit or Order Directly</h3>
 
-              <div className="mt-6 space-y-4 text-sm text-[#CBD5E1]">
+              <div className="mt-5 space-y-3.5 text-sm text-[#CBD5E1]">
                 <div className="flex items-start gap-3">
                   <MapPin className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#F98636]" />
                   <span>{contactAddress}</span>
@@ -1104,12 +1139,12 @@ export default function App() {
               </div>
             </div>
 
-            <div className="mt-8 flex flex-wrap gap-3">
+            <div className="mt-7 flex flex-wrap gap-3 border-t border-white/10 pt-5">
               <a
                 href={`https://wa.me/${whatsappDigits}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#F98636] px-5 text-xs font-semibold text-[#0E1520] transition-colors hover:bg-[#FBA15E]"
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#F98636] px-4 text-xs font-semibold text-[#0E1520] transition-colors hover:bg-[#FBA15E]"
               >
                 <MessageCircle className="h-4 w-4" />
                 Chat on WhatsApp
@@ -1117,7 +1152,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setSetupOpen(true)}
-                className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/20 px-5 text-xs font-semibold text-white transition-colors hover:bg-white/10"
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/20 px-4 text-xs font-semibold text-white transition-colors hover:bg-white/10"
               >
                 <Database className="h-4 w-4" />
                 Sheet Setup &amp; Image Guide
@@ -1127,29 +1162,29 @@ export default function App() {
         </div>
       </section>
 
-      {/* Sheet-Editable Professional Footer with Social Links & Centered Copyright */}
+      {/* Sheet-Editable Compact Footer with Social Links & Centered Copyright */}
       <footer className="border-t border-[#E5E9F0] bg-[#0E1520] text-[#CBD5E1]">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 gap-8 text-center sm:grid-cols-3 sm:text-left">
+        <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-7 lg:px-8">
+          <div className="grid grid-cols-1 gap-5 text-center sm:grid-cols-3 sm:items-center sm:text-left">
             {/* Brand Column */}
             <div className="flex flex-col items-center sm:items-start">
-              <a href="#top" className="flex items-center gap-2.5 font-display text-lg font-bold text-white">
+              <a href="#top" className="flex items-center gap-2 font-display text-base font-bold text-white">
                 <img
                   src={STORE_CONFIG.logoPath}
                   alt={brandName}
-                  className="h-8 w-8 rounded-md object-cover"
+                  className="h-7 w-7 rounded-md object-cover"
                 />
                 <span>{brandName}</span>
               </a>
-              <p className="mt-3 max-w-xs text-xs leading-relaxed text-[#94A3B8]">
+              <p className="mt-1.5 max-w-xs text-[11px] leading-snug text-[#94A3B8]">
                 {footerText}
               </p>
             </div>
 
             {/* Quick Links Column */}
-            <div className="flex flex-col items-center sm:items-center">
-              <div className="text-xs font-semibold uppercase tracking-wider text-white">Quick Links</div>
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs">
+            <div className="flex flex-col items-center">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-white">Quick Links</div>
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs">
                 <a href="#shop" className="transition-colors hover:text-[#F98636]">Shop</a>
                 <a href="#contact" className="transition-colors hover:text-[#F98636]">Contact</a>
                 <a
@@ -1172,8 +1207,8 @@ export default function App() {
 
             {/* Social Media Column */}
             <div className="flex flex-col items-center sm:items-end">
-              <div className="text-xs font-semibold uppercase tracking-wider text-white">Follow Us</div>
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5 sm:justify-end">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-white">Follow Us</div>
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-2 sm:justify-end">
                 {socialLinks.map((social) => (
                   <a
                     key={social.label}
@@ -1182,7 +1217,7 @@ export default function App() {
                     rel="noopener noreferrer"
                     aria-label={social.label}
                     title={social.label}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white transition-all hover:-translate-y-0.5 hover:border-[#F98636] hover:bg-[#F98636] hover:text-[#0E1520]"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white transition-all hover:-translate-y-0.5 hover:border-[#F98636] hover:bg-[#F98636] hover:text-[#0E1520]"
                   >
                     {social.icon}
                   </a>
@@ -1191,8 +1226,8 @@ export default function App() {
             </div>
           </div>
 
-          <div className="mt-10 border-t border-white/10 pt-6 text-center">
-            <p className="text-xs font-medium tracking-wide text-[#94A3B8]">
+          <div className="mt-5 border-t border-white/10 pt-3.5 text-center">
+            <p className="text-[11px] font-medium tracking-wide text-[#94A3B8]">
               {copyrightText}
             </p>
           </div>

@@ -1,0 +1,183 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy-950: #0E1520;
+  --color-navy-900: #141D2B;
+  --color-navy-800: #192334;
+  --color-navy-700: #233047;
+  --color-navy-600: #334561;
+  --color-ember-500: #F98636;
+  --color-ember-600: #E26E1F;
+  --color-ember-400: #FBA15E;
+  --color-ember-50: #FFF4EC;
+  --color-canvas: #F6F7F9;
+  --color-surface: #FFFFFF;
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #F6F7F9;
+    color: #141D2B;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+/* Smooth GPU-composited marquee loop */
+@keyframes pm-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.pm-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: pm-marquee 28s linear infinite;
+}
+
+/* Ken Burns subtle slow zoom on active Hero Banner */
+@keyframes pm-ken-burns {
+  from {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.06) translate3d(-0.6%, -0.4%, 0);
+  }
+}
+
+.pm-banner-zoom {
+  animation: pm-ken-burns 8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+/* Crisp upward entrance animation for hero copy & scroll reveals */
+@keyframes pm-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.pm-fade-up {
+  animation: pm-fade-up 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.pm-delay-1 {
+  animation-delay: 80ms;
+}
+
+.pm-delay-2 {
+  animation-delay: 160ms;
+}
+
+.pm-delay-3 {
+  animation-delay: 240ms;
+}
+
+/* Banner slide progress bar fill */
+@keyframes pm-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.pm-progress-fill {
+  transform-origin: left center;
+  animation: pm-progress 5.5s linear forwards;
+}
+
+/* Scroll reveal helper toggled by IntersectionObserver */
+.pm-reveal {
+  opacity: 0;
+  transform: translate3d(0, 20px, 0);
+  transition: opacity 520ms cubic-bezier(0.16, 1, 0.3, 1), transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.pm-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Refined product card lift */
+.pm-card-motion {
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms ease;
+}
+
+.pm-card-motion:hover {
+  transform: translateY(-4px);
+}
+
+/* Hide scrollbars cleanly on horizontal mobile strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Slide-in drawer animation */
+@keyframes pm-drawer-in {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.pm-drawer-in {
+  animation: pm-drawer-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Modal pop animation */
+@keyframes pm-modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.pm-modal-in {
+  animation: pm-modal-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-marquee-track,
+  .pm-banner-zoom,
+  .pm-fade-up,
+  .pm-progress-fill,
+  .pm-drawer-in,
+  .pm-modal-in {
+    animation: none !important;
+  }
+  .pm-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}

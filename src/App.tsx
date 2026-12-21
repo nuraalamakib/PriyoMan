@@ -1,0 +1,1095 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ShoppingBag,
+  Search,
+  ChevronDown,
+  Menu,
+  X,
+  MapPin,
+  Phone,
+  Mail,
+  MessageCircle,
+  Database,
+  RefreshCw,
+  ArrowRight,
+  Truck,
+  ShieldCheck,
+  RotateCcw,
+} from 'lucide-react';
+import { STORE_CONFIG, LOCAL_STORAGE_KEYS } from './config';
+import {
+  buildCategoryTree,
+  fetchStoreFromSheet,
+  formatBDT,
+  getActiveAppsScriptUrl,
+  getCachedStoreData,
+  getDefaultStorePayload,
+  groupInventoryIntoProducts,
+} from './lib/sheets';
+import {
+  CartItem,
+  HeroBanner,
+  InventoryRow,
+  OrderSubmission,
+  Product,
+  ProductVariant,
+  PromoCode,
+  StoreRemoteSettings,
+} from './types/store';
+import HeroBannerSlider from './components/HeroBannerSlider';
+import GarmentVisual from './components/GarmentVisual';
+import ProductModal from './components/ProductModal';
+import CartDrawer from './components/CartDrawer';
+import SheetSetupModal from './components/SheetSetupModal';
+
+type SortOption = 'featured' | 'price_asc' | 'price_desc';
+
+export default function App() {
+  const initialData = useMemo(() => getCachedStoreData() ?? getDefaultStorePayload(), []);
+
+  const [inventoryRows, setInventoryRows] = useState<InventoryRow[]>(initialData.inventoryRows || []);
+  const [banners, setBanners] = useState<HeroBanner[]>(initialData.banners);
+  const [promoCodes, setPromoCodes] = useState<PromoCode[]>(initialData.promoCodes);
+  const [remoteSettings, setRemoteSettings] = useState<StoreRemoteSettings | undefined>(initialData.settings);
+  const [dataSource, setDataSource] = useState<'default' | 'sheet' | 'cache'>(initialData.source);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  const [bannerVisible, setBannerVisible] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [catDropdownOpen, setCatDropdownOpen] = useState(false);
+  const catDropdownRef = useRef<HTMLDivElement | null>(null);
+
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [selectedSubcategory, setSelectedSubcategory] = useState<string>('All');
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<SortOption>('featured');
+  const [cardColorSelection, setCardColorSelection] = useState<Record<string, number>>({});
+
+  const [activeProduct, setActiveProduct] = useState<Product | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    try {
+      const raw = localStorage.getItem(LOCAL_STORAGE_KEYS.cart);
+      return raw ? (JSON.parse(raw) as CartItem[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [appliedPromo, setAppliedPromo] = useState<PromoCode | null>(() => {
+    try {
+      const raw = localStorage.getItem(LOCAL_STORAGE_KEYS.promo);
+      return raw ? (JSON.parse(raw) as PromoCode) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  // Always compute Products reactively from InventoryRows (enables instant live stock updates!)
+  const products = useMemo(() => groupInventoryIntoProducts(inventoryRows), [inventoryRows]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEYS.cart, JSON.stringify(cart));
+    } catch {
+      // ignore
+    }
+  }, [cart]);
+
+  useEffect(() => {
+    try {
+      if (appliedPromo) {
+        localStorage.setItem(LOCAL_STORAGE_KEYS.promo, JSON.stringify(appliedPromo));
+      } else {
+        localStorage.removeItem(LOCAL_STORAGE_KEYS.promo);
+      }
+    } catch {
+      // ignore
+    }
+  }, [appliedPromo]);
+
+  // Auto-sync live Google Sheet immediately on load if URL configured
+  useEffect(() => {
+    const url = getActiveAppsScriptUrl();
+    if (!url) return;
+    let active = true;
+    setIsRefreshing(true);
+    fetchStoreFromSheet(url)
+      .then((payload) => {
+        if (!active) return;
+        setInventoryRows(payload.inventoryRows);
+        setBanners(payload.banners);
+        setPromoCodes(payload.promoCodes);
+        setRemoteSettings(payload.settings);
+        setDataSource(payload.source);
+      })
+      .catch(() => {
+        // Keep cached/default data gracefully
+      })
+      .finally(() => {
+        if (active) setIsRefreshing(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Scroll-reveal choreography using IntersectionObserver
+  useEffect(() => {
+    const nodes = document.querySelectorAll('.pm-reveal');
+    if (nodes.length === 0) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      nodes.forEach((n) => n.classList.add('is-visible'));
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -30px 0px' }
+    );
+    nodes.forEach((n) => observer.observe(n));
+    return () => observer.disconnect();
+  }, [products.length]);
+
+  // Close category dropdown on outside click
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (catDropdownRef.current && !catDropdownRef.current.contains(e.target as Node)) {
+        setCatDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => {
+      setToast((prev) => (prev === msg ? null : prev));
+    }, 2400);
+  };
+
+  const handleSyncFromUrl = async (url: string) => {
+    const payload = await fetchStoreFromSheet(url);
+    setInventoryRows(payload.inventoryRows);
+    setBanners(payload.banners);
+    setPromoCodes(payload.promoCodes);
+    setRemoteSettings(payload.settings);
+    setDataSource(payload.source);
+    setSelectedCategory('All');
+    setSelectedSubcategory('All');
+    showToast(`Synced ${payload.products.length} products & ${payload.banners.length} banners`);
+  };
+
+  const handleResetDefault = () => {
+    const def = getDefaultStorePayload();
+    setInventoryRows(def.inventoryRows);
+    setBanners(def.banners);
+    setPromoCodes(def.promoCodes);
+    setRemoteSettings(undefined);
+    setDataSource('default');
+    setSelectedCategory('All');
+    setSelectedSubcategory('All');
+  };
+
+  const categoryTree = useMemo(() => buildCategoryTree(products), [products]);
+
+  const activeCategoryNode = useMemo(
+    () => categoryTree.find((c) => c.name === selectedCategory) || null,
+    [categoryTree, selectedCategory]
+  );
+
+  const filteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = products.filter((p) => {
+      if (selectedCategory !== 'All' && p.category !== selectedCategory) return false;
+      if (selectedSubcategory !== 'All' && p.subcategory !== selectedSubcategory) return false;
+      if (inStockOnly && p.totalStock <= 0) return false;
+      if (!q) return true;
+      return (
+        p.name.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        p.subcategory.toLowerCase().includes(q) ||
+        p.fabric.toLowerCase().includes(q) ||
+        p.variants.some(
+          (v) =>
+            v.sku.toLowerCase().includes(q) ||
+            v.color.toLowerCase().includes(q) ||
+            v.size.toLowerCase().includes(q)
+        )
+      );
+    });
+
+    if (sortBy === 'price_asc') return [...list].sort((a, b) => a.minPrice - b.minPrice);
+    if (sortBy === 'price_desc') return [...list].sort((a, b) => b.minPrice - a.minPrice);
+    return [...list].sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
+  }, [products, selectedCategory, selectedSubcategory, inStockOnly, searchQuery, sortBy]);
+
+  const addToCart = (product: Product, variant: ProductVariant, quantity = 1) => {
+    if (variant.stock <= 0) {
+      showToast('This size is currently out of stock');
+      return;
+    }
+    const key = variant.sku || `${product.id}__${variant.size}__${variant.color}`;
+    setCart((prev) => {
+      const idx = prev.findIndex((i) => i.key === key);
+      if (idx >= 0) {
+        const nextQty = Math.min(variant.stock, prev[idx].quantity + quantity);
+        const next = [...prev];
+        next[idx] = { ...next[idx], quantity: nextQty, maxStock: variant.stock };
+        return next;
+      }
+      return [
+        ...prev,
+        {
+          key,
+          sku: variant.sku,
+          productId: product.id,
+          name: product.name,
+          category: product.category,
+          price: variant.sellPrice,
+          buyCost: variant.buyCost,
+          size: variant.size,
+          color: variant.color,
+          colorHex: variant.colorHex,
+          quantity: Math.min(variant.stock, quantity),
+          maxStock: variant.stock,
+          imageUrl: variant.imageUrl || product.defaultImageUrl,
+          silhouette: product.silhouette,
+        },
+      ];
+    });
+    showToast(`Added ${product.name} (${variant.size}) to bag`);
+  };
+
+  const handleOrderConfirmed = (order: OrderSubmission) => {
+    // Deduct sold quantities locally right away so UI reflects live stock immediately
+    setInventoryRows((prev) =>
+      prev.map((row) => {
+        const matched = order.items.find(
+          (i) =>
+            (i.sku && i.sku === row.sku) ||
+            (i.name === row.productName && i.color === row.color && i.size === row.size)
+        );
+        if (!matched) return row;
+        return { ...row, stock: Math.max(0, row.stock - matched.quantity) };
+      })
+    );
+    setCart([]);
+  };
+
+  const updateCartQty = (key: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((item) => {
+          if (item.key !== key) return item;
+          const next = Math.min(item.maxStock, item.quantity + delta);
+          return { ...item, quantity: next };
+        })
+        .filter((item) => item.quantity > 0)
+    );
+  };
+
+  const removeCartItem = (key: string) => {
+    setCart((prev) => prev.filter((item) => item.key !== key));
+  };
+
+  const bagCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const brandName = remoteSettings?.brandName || STORE_CONFIG.brandName;
+  const whatsappDigits = remoteSettings?.whatsapp || STORE_CONFIG.whatsappDigits;
+  const phoneDisplay = remoteSettings?.phoneDisplay || STORE_CONFIG.phoneDisplay;
+  const contactAddress = remoteSettings?.address || STORE_CONFIG.address;
+  const contactEmail = remoteSettings?.email || STORE_CONFIG.email;
+  const announcementText = remoteSettings?.announcement || STORE_CONFIG.announcement;
+  const deliveryFees = {
+    inside: remoteSettings?.insideDhakaFee ?? STORE_CONFIG.insideDhakaFee,
+    outside: remoteSettings?.outsideDhakaFee ?? STORE_CONFIG.outsideDhakaFee,
+    freeThreshold: remoteSettings?.freeShipThreshold ?? STORE_CONFIG.freeDeliveryThreshold,
+  };
+
+  const selectCategory = (cat: string, sub = 'All', scrollToShop = false) => {
+    setSelectedCategory(cat);
+    setSelectedSubcategory(sub);
+    setCatDropdownOpen(false);
+    setMobileMenuOpen(false);
+    if (scrollToShop) {
+      document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  const marqueeItems = [
+    'PriyoMan Winter Drop',
+    'Live Google Sheet Stock',
+    'Made from Bangladesh',
+    'Cash on Delivery Nationwide',
+    'Promo Code: PRIYO10',
+    'Bhairab Bazar Display Center',
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#F6F7F9] text-[#141D2B]">
+      {/* Slim Dismissible Announcement Bar */}
+      {bannerVisible && (
+        <div className="relative bg-[#0E1520] px-9 py-2 text-center text-[11px] font-medium text-white/90 sm:text-xs">
+          <span className="line-clamp-1">{announcementText}</span>
+          <button
+            type="button"
+            onClick={() => setBannerVisible(false)}
+            aria-label="Dismiss announcement"
+            className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-white/60 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Strict 3-Zone Top Bar Contract */}
+      <header className="sticky top-0 z-40 border-b border-[#E5E9F0] bg-white/95 backdrop-blur-sm">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-8 px-4 sm:px-6 lg:px-8">
+          {/* Zone 1: Wordmark */}
+          <a
+            href="#top"
+            className="flex items-center gap-2.5 font-display text-xl font-bold tracking-tight text-[#141D2B] whitespace-nowrap shrink-0"
+          >
+            <img
+              src={STORE_CONFIG.logoPath}
+              alt={`${brandName} logo`}
+              className="h-8 w-8 rounded-md object-cover"
+            />
+            <span>{brandName}</span>
+          </a>
+
+          {/* Zone 2: Clean Nav Links */}
+          <nav className="hidden items-center gap-7 text-sm font-medium text-[#465468] md:flex">
+            <a
+              href="#shop"
+              className="transition-colors hover:text-[#141D2B] hover:underline decoration-[#F98636] decoration-2 underline-offset-8 whitespace-nowrap shrink-0"
+            >
+              Shop
+            </a>
+
+            <div className="relative" ref={catDropdownRef}>
+              <button
+                type="button"
+                onClick={() => setCatDropdownOpen((v) => !v)}
+                aria-expanded={catDropdownOpen}
+                className="inline-flex items-center gap-1 transition-colors hover:text-[#141D2B] whitespace-nowrap shrink-0"
+              >
+                Categories
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${catDropdownOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {catDropdownOpen && (
+                <div className="pm-modal-in absolute top-full left-0 mt-3 w-72 rounded-xl border border-[#E2E8F0] bg-white p-2 shadow-xl">
+                  <button
+                    type="button"
+                    onClick={() => selectCategory('All', 'All', true)}
+                    className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold text-[#141D2B] hover:bg-[#F6F7F9]"
+                  >
+                    <span>All Collections</span>
+                    <span className="font-mono text-[#6B778C] tabular-nums">{products.length}</span>
+                  </button>
+                  <div className="my-1 border-t border-[#EEF1F5]" />
+                  {categoryTree.map((cat) => (
+                    <div key={cat.name} className="py-1">
+                      <button
+                        type="button"
+                        onClick={() => selectCategory(cat.name, 'All', true)}
+                        className="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-left text-xs font-semibold text-[#141D2B] hover:bg-[#FFF4EC] hover:text-[#E26E1F]"
+                      >
+                        <span>{cat.name}</span>
+                        <span className="font-mono text-[11px] text-[#6B778C] tabular-nums">{cat.count}</span>
+                      </button>
+                      <div className="mt-0.5 pl-4">
+                        {cat.subcategories.map((sub) => (
+                          <button
+                            key={sub.name}
+                            type="button"
+                            onClick={() => selectCategory(cat.name, sub.name, true)}
+                            className="flex w-full items-center justify-between rounded-md px-2.5 py-1 text-left text-[12px] text-[#526075] hover:bg-[#F6F7F9] hover:text-[#141D2B]"
+                          >
+                            <span>{sub.name}</span>
+                            <span className="font-mono text-[10px] text-[#7B8798] tabular-nums">{sub.count}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <a
+              href="#story"
+              className="transition-colors hover:text-[#141D2B] hover:underline decoration-[#F98636] decoration-2 underline-offset-8 whitespace-nowrap shrink-0"
+            >
+              Story
+            </a>
+            <a
+              href="#contact"
+              className="transition-colors hover:text-[#141D2B] hover:underline decoration-[#F98636] decoration-2 underline-offset-8 whitespace-nowrap shrink-0"
+            >
+              Contact
+            </a>
+          </nav>
+
+          {/* Zone 3: Single Primary Action */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="group inline-flex h-10 items-center gap-2 rounded-lg bg-[#141D2B] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#F98636] hover:text-[#0E1520] whitespace-nowrap shrink-0"
+            >
+              <ShoppingBag className="h-4 w-4" />
+              <span>Bag</span>
+              {bagCount > 0 && (
+                <span className="font-mono tabular-nums text-[#F98636] group-hover:text-[#0E1520]">
+                  ({bagCount})
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label="Toggle navigation menu"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#E2E8F0] text-[#141D2B] md:hidden"
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Drawer Menu */}
+        {mobileMenuOpen && (
+          <div className="border-t border-[#E5E9F0] bg-white px-4 py-4 md:hidden">
+            <div className="flex flex-col gap-3 text-sm font-medium text-[#141D2B]">
+              <a href="#shop" onClick={() => setMobileMenuOpen(false)} className="py-1">Shop All</a>
+              <div className="space-y-2 border-y border-[#EEF1F5] py-3">
+                <div className="text-xs font-semibold text-[#526075]">Categories</div>
+                {categoryTree.map((cat) => (
+                  <div key={cat.name} className="space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => selectCategory(cat.name, 'All', true)}
+                      className="flex w-full items-center justify-between py-1 text-left font-semibold text-[#141D2B]"
+                    >
+                      <span>{cat.name}</span>
+                      <span className="font-mono text-xs text-[#6B778C] tabular-nums">{cat.count}</span>
+                    </button>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 pl-3 text-xs text-[#526075]">
+                      {cat.subcategories.map((sub) => (
+                        <button
+                          key={sub.name}
+                          type="button"
+                          onClick={() => selectCategory(cat.name, sub.name, true)}
+                          className="hover:text-[#E26E1F]"
+                        >
+                          {sub.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <a href="#story" onClick={() => setMobileMenuOpen(false)} className="py-1">Story</a>
+              <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="py-1">Contact</a>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setSetupOpen(true);
+                }}
+                className="flex items-center gap-2 pt-1 text-left text-xs font-semibold text-[#E26E1F]"
+              >
+                <Database className="h-3.5 w-3.5" />
+                Google Sheet Setup &amp; Image Guide
+              </button>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* Section 1: Superfast Google-Sheet-Driven Hero Banner Slider */}
+      <HeroBannerSlider
+        banners={banners}
+        onSelectCategory={(cat) => selectCategory(cat || 'All', 'All', true)}
+      />
+
+      {/* Kinetic Ticker Strip */}
+      <div className="overflow-hidden border-b border-[#E2E8F0] bg-white py-3">
+        <div className="pm-marquee-track text-xs font-semibold tracking-wide text-[#334561]">
+          {[...marqueeItems, ...marqueeItems, ...marqueeItems, ...marqueeItems].map((text, idx) => (
+            <span key={idx} className="mx-6 inline-flex items-center gap-6 whitespace-nowrap">
+              <span>{text}</span>
+              <span className="h-1.5 w-1.5 rounded-full bg-[#F98636]" aria-hidden="true" />
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Section 2: Quick Category Cards (Auto-Generated from Google Sheet) */}
+      <section className="pm-reveal mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8 lg:pt-16">
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <div className="text-xs font-medium text-[#526075]">Browse by Department</div>
+            <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#141D2B] sm:text-3xl">
+              Shop Categories
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => selectCategory('All', 'All', true)}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#E26E1F] hover:text-[#141D2B] whitespace-nowrap shrink-0"
+          >
+            View All <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:gap-6">
+          {categoryTree.map((cat) => {
+            const active = selectedCategory === cat.name;
+            return (
+              <button
+                key={cat.name}
+                type="button"
+                onClick={() => selectCategory(cat.name, 'All', true)}
+                className={`group overflow-hidden rounded-xl border bg-white text-left transition-all duration-200 hover:-translate-y-1 hover:shadow-md ${
+                  active ? 'border-[#F98636] ring-2 ring-[#F98636]/25' : 'border-[#E5E9F0]'
+                }`}
+              >
+                <div className="aspect-[4/3] w-full overflow-hidden bg-[#ECEFF3]">
+                  <GarmentVisual
+                    silhouette={cat.sampleSilhouette}
+                    colorHex={cat.sampleColorHex}
+                    imageUrl={cat.sampleImageUrl}
+                    alt={cat.name}
+                    className="transition-transform duration-300 group-hover:scale-105"
+                  />
+                </div>
+                <div className="flex items-center justify-between px-3.5 py-3">
+                  <div className="min-w-0">
+                    <div className="truncate font-display text-sm font-bold text-[#141D2B]">
+                      {cat.name}
+                    </div>
+                    <div className="text-[11px] text-[#6B778C] tabular-nums">
+                      {cat.count} styles · {cat.totalStock} pcs
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[#94A3B8] transition-transform group-hover:translate-x-0.5 group-hover:text-[#F98636]" />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Section 3: Main Product Catalog with Live Per-Size & Per-Color Stock */}
+      <main id="shop" className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div>
+            <div className="text-xs font-medium text-[#526075]">
+              Catalog · {dataSource === 'sheet' ? 'Live Google Sheet' : `${products.length} curated styles`}
+            </div>
+            <h2 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#141D2B] sm:text-4xl">
+              {selectedCategory === 'All' ? 'Featured Collection' : selectedCategory}
+            </h2>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative flex-1 sm:w-64 sm:flex-none">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6B778C]" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search item, color, size, SKU..."
+                aria-label="Search products"
+                className="h-10 w-full rounded-lg border border-[#D5DCE6] bg-white pr-3 pl-9 text-sm text-[#141D2B] focus:border-[#141D2B] focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setInStockOnly((v) => !v)}
+              className={`h-10 rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                inStockOnly
+                  ? 'border-[#141D2B] bg-[#141D2B] text-white'
+                  : 'border-[#D5DCE6] bg-white text-[#334561] hover:border-[#141D2B]'
+              }`}
+            >
+              In Stock Only
+            </button>
+
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              aria-label="Sort products"
+              className="h-10 rounded-lg border border-[#D5DCE6] bg-white px-3 text-xs font-semibold text-[#141D2B] focus:border-[#141D2B] focus:outline-none"
+            >
+              <option value="featured">Featured</option>
+              <option value="price_asc">Price: Low to High</option>
+              <option value="price_desc">Price: High to Low</option>
+            </select>
+
+            {getActiveAppsScriptUrl() && (
+              <button
+                type="button"
+                disabled={isRefreshing}
+                onClick={() =>
+                  handleSyncFromUrl(getActiveAppsScriptUrl()).catch(() =>
+                    showToast('Sync failed — check Sheet URL')
+                  )
+                }
+                title="Refresh live stock from Google Sheet"
+                aria-label="Refresh live stock from Google Sheet"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#D5DCE6] bg-white text-[#141D2B] hover:border-[#141D2B]"
+              >
+                <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Category Filter Tabs */}
+        <div className="mt-7 flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
+          <button
+            type="button"
+            onClick={() => selectCategory('All', 'All')}
+            className={`h-10 rounded-lg px-4 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              selectedCategory === 'All'
+                ? 'bg-[#141D2B] text-white'
+                : 'border border-[#DCE2EB] bg-white text-[#334561] hover:border-[#141D2B] hover:text-[#141D2B]'
+            }`}
+          >
+            All ({products.length})
+          </button>
+          {categoryTree.map((cat) => (
+            <button
+              key={cat.name}
+              type="button"
+              onClick={() => selectCategory(cat.name, 'All')}
+              className={`h-10 rounded-lg px-4 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                selectedCategory === cat.name
+                  ? 'bg-[#141D2B] text-white'
+                  : 'border border-[#DCE2EB] bg-white text-[#334561] hover:border-[#141D2B] hover:text-[#141D2B]'
+              }`}
+            >
+              {cat.name} ({cat.count})
+            </button>
+          ))}
+        </div>
+
+        {/* Auto-Generated Subcategory Sub-menu */}
+        {activeCategoryNode && activeCategoryNode.subcategories.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 rounded-xl bg-[#ECEFF4] p-1.5">
+            <button
+              type="button"
+              onClick={() => setSelectedSubcategory('All')}
+              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                selectedSubcategory === 'All'
+                  ? 'bg-white text-[#141D2B] shadow-sm'
+                  : 'text-[#526075] hover:text-[#141D2B]'
+              }`}
+            >
+              All {activeCategoryNode.name}
+            </button>
+            {activeCategoryNode.subcategories.map((sub) => (
+              <button
+                key={sub.name}
+                type="button"
+                onClick={() => setSelectedSubcategory(sub.name)}
+                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  selectedSubcategory === sub.name
+                    ? 'bg-white text-[#141D2B] shadow-sm'
+                    : 'text-[#526075] hover:text-[#141D2B]'
+                }`}
+              >
+                {sub.name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Product Grid */}
+        {filteredProducts.length === 0 ? (
+          <div className="mt-12 rounded-2xl border border-[#E2E8F0] bg-white p-12 text-center">
+            <h3 className="font-display text-lg font-bold text-[#141D2B]">No matching products</h3>
+            <p className="mt-1 text-sm text-[#526075]">
+              Try clearing your search or toggling stock filters.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedCategory('All');
+                setSelectedSubcategory('All');
+                setInStockOnly(false);
+              }}
+              className="mt-5 rounded-lg bg-[#141D2B] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#233047]"
+            >
+              Reset Filters
+            </button>
+          </div>
+        ) : (
+          <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-8">
+            {filteredProducts.map((product) => {
+              const cIdx = cardColorSelection[product.id] ?? 0;
+              const activeColor = product.colors[cIdx] || product.colors[0];
+              const cardImg = activeColor?.imageUrl || product.defaultImageUrl;
+              const cardHex = activeColor?.colorHex || '#192334';
+              const price = activeColor?.sizes[0]?.sellPrice ?? product.minPrice;
+
+              return (
+                <article
+                  key={product.id}
+                  className="pm-card-motion flex flex-col overflow-hidden rounded-xl border border-[#E5E9F0] bg-white hover:border-[#CBD5E1] hover:shadow-lg"
+                >
+                  {/* Uniform 4:5 Apparel Aspect Stage */}
+                  <button
+                    type="button"
+                    onClick={() => setActiveProduct(product)}
+                    className="group relative aspect-[4/5] w-full overflow-hidden bg-[#ECEFF3] text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F98636]"
+                  >
+                    <GarmentVisual
+                      silhouette={product.silhouette}
+                      colorHex={cardHex}
+                      imageUrl={cardImg}
+                      alt={`${product.name} in ${activeColor?.color || ''}`}
+                      className="transition-transform duration-500 group-hover:scale-[1.04]"
+                    />
+                    {product.badge && (
+                      <span className="absolute top-3 left-3 text-[11px] font-semibold tracking-wide text-[#141D2B]/85">
+                        {product.badge}
+                      </span>
+                    )}
+                    {product.totalStock <= 0 && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-white/60 text-xs font-bold tracking-wide text-[#141D2B]">
+                        Out of Stock
+                      </div>
+                    )}
+                  </button>
+
+                  {/* Product Details */}
+                  <div className="flex flex-1 flex-col p-5">
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-[#6B778C]">
+                      <span>
+                        {product.subcategory}
+                        {product.gsm ? ` · ${product.gsm}` : ''}
+                      </span>
+                      <span
+                        className={`tabular-nums ${
+                          product.totalStock === 0
+                            ? 'text-red-600'
+                            : product.totalStock <= 5
+                              ? 'text-[#E26E1F]'
+                              : 'text-emerald-700'
+                        }`}
+                      >
+                        {product.totalStock === 0 ? 'Sold out' : `${product.totalStock} in stock`}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveProduct(product)}
+                      className="mt-1 text-left font-display text-[17px] font-semibold text-[#141D2B] transition-colors hover:text-[#E26E1F]"
+                    >
+                      {product.name}
+                    </button>
+
+                    {/* Color Swatches */}
+                    <div className="mt-3 flex items-center gap-2">
+                      {product.colors.map((c, idx) => {
+                        const selected = idx === cIdx;
+                        return (
+                          <button
+                            key={c.color}
+                            type="button"
+                            title={`${c.color} (${c.totalStock} left)`}
+                            aria-label={`${product.name} color ${c.color}`}
+                            onClick={() =>
+                              setCardColorSelection((prev) => ({ ...prev, [product.id]: idx }))
+                            }
+                            className={`h-5 w-5 rounded-full border transition-transform ${
+                              selected
+                                ? 'scale-110 border-[#F98636] ring-2 ring-[#F98636]/30'
+                                : 'border-[#CBD5E1] hover:scale-105'
+                            } ${c.totalStock <= 0 ? 'opacity-40' : ''}`}
+                            style={{ backgroundColor: c.colorHex }}
+                          />
+                        );
+                      })}
+                      <span className="ml-1 truncate text-[11px] text-[#6B778C]">
+                        {activeColor?.color}
+                      </span>
+                    </div>
+
+                    {/* Live Per-Size Availability Strip (shows EXACT available & sold-out sizes!) */}
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      {activeColor?.sizes.map((variant) => {
+                        const out = variant.stock <= 0;
+                        return (
+                          <button
+                            key={variant.sku}
+                            type="button"
+                            disabled={out}
+                            onClick={() => addToCart(product, variant, 1)}
+                            title={
+                              out
+                                ? `${variant.size} sold out`
+                                : `Quick add ${variant.size} (${variant.stock} left)`
+                            }
+                            className={`min-w-[34px] rounded border px-2 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                              out
+                                ? 'cursor-not-allowed border-[#E5E9F0] bg-[#F1F5F9] text-[#94A3B8] line-through'
+                                : 'border-[#D5DCE6] bg-white text-[#141D2B] hover:border-[#F98636] hover:bg-[#FFF4EC] hover:text-[#E26E1F]'
+                            }`}
+                          >
+                            {variant.size}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Aligned Price & CTA */}
+                    <div className="mt-auto flex items-center justify-between border-t border-[#F1F4F8] pt-4">
+                      <div className="flex items-baseline gap-2">
+                        <span className="font-display text-base font-bold text-[#141D2B] tabular-nums">
+                          {formatBDT(price)}
+                        </span>
+                        {product.compareAtPrice && product.compareAtPrice > price && (
+                          <span className="text-xs text-[#7B8798] line-through tabular-nums">
+                            {formatBDT(product.compareAtPrice)}
+                          </span>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setActiveProduct(product)}
+                        className="inline-flex h-9 items-center rounded-lg bg-[#141D2B] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#F98636] hover:text-[#0E1520] whitespace-nowrap shrink-0"
+                      >
+                        Select Size
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </main>
+
+      {/* Section 4: Brand Story, Service Guarantees & Display Center */}
+      <section id="story" className="pm-reveal border-t border-[#E5E9F0] bg-white">
+        {/* Service Guarantees Strip */}
+        <div className="border-b border-[#EEF1F5]">
+          <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-8 sm:grid-cols-3 sm:px-6 lg:px-8">
+            <div className="flex items-start gap-3.5">
+              <Truck className="mt-0.5 h-5 w-5 shrink-0 text-[#E26E1F]" />
+              <div>
+                <div className="font-display text-sm font-bold text-[#141D2B]">Nationwide Delivery</div>
+                <p className="mt-0.5 text-xs text-[#526075]">
+                  Free delivery over {formatBDT(deliveryFees.freeThreshold)} · COD all over Bangladesh
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3.5">
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#E26E1F]" />
+              <div>
+                <div className="font-display text-sm font-bold text-[#141D2B]">Quality Inspected</div>
+                <p className="mt-0.5 text-xs text-[#526075]">
+                  Heavyweight GSM fabrics checked before dispatch from Bhairab
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3.5">
+              <RotateCcw className="mt-0.5 h-5 w-5 shrink-0 text-[#E26E1F]" />
+              <div>
+                <div className="font-display text-sm font-bold text-[#141D2B]">Easy Size Exchange</div>
+                <p className="mt-0.5 text-xs text-[#526075]">
+                  Quick support on WhatsApp for sizing help or exchanges
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:gap-16 lg:px-8 lg:py-20">
+          <div className="flex flex-col justify-center lg:col-span-6">
+            <div className="text-xs font-medium text-[#E26E1F]">About {brandName}</div>
+            <h2
+              className="mt-2 font-display text-3xl font-bold tracking-tight text-[#141D2B] sm:text-4xl"
+              style={{ textWrap: 'balance' }}
+            >
+              Crafted for everyday confidence, straight from Bangladesh.
+            </h2>
+            <p className="mt-4 text-[15px] leading-relaxed text-[#465468]">
+              PriyoMan brings together durable heavyweight fleece, enzyme-washed cotton tees, and tailored modern essentials. Every product, color, size, stock count, and order flows cleanly through one free Google Sheet.
+            </p>
+            <div className="mt-8 grid grid-cols-3 gap-6 border-t border-[#E5E9F0] pt-6">
+              <div>
+                <div className="font-display text-2xl font-bold text-[#141D2B] tabular-nums">5.3K+</div>
+                <div className="mt-0.5 text-xs text-[#526075]">Followers</div>
+              </div>
+              <div>
+                <div className="font-display text-2xl font-bold text-[#141D2B] tabular-nums">100%</div>
+                <div className="mt-0.5 text-xs text-[#526075]">Recommend</div>
+              </div>
+              <div>
+                <div className="font-display text-2xl font-bold text-[#141D2B] tabular-nums">
+                  {inventoryRows.reduce((s, r) => s + r.stock, 0)}
+                </div>
+                <div className="mt-0.5 text-xs text-[#526075]">Units in stock</div>
+              </div>
+            </div>
+          </div>
+
+          <div
+            id="contact"
+            className="flex flex-col justify-between rounded-2xl bg-[#141D2B] p-8 text-white lg:col-span-6"
+          >
+            <div>
+              <div className="text-xs font-medium text-[#F98636]">Office &amp; Display Center</div>
+              <h3 className="mt-2 font-display text-2xl font-bold">Visit or Order Directly</h3>
+
+              <div className="mt-6 space-y-4 text-sm text-[#CBD5E1]">
+                <div className="flex items-start gap-3">
+                  <MapPin className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#F98636]" />
+                  <span>{contactAddress}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Phone className="h-4.5 w-4.5 shrink-0 text-[#F98636]" />
+                  <a href={`tel:${whatsappDigits}`} className="font-mono hover:text-white">
+                    {phoneDisplay}
+                  </a>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Mail className="h-4.5 w-4.5 shrink-0 text-[#F98636]" />
+                  <a href={`mailto:${contactEmail}`} className="break-all hover:text-white">
+                    {contactEmail}
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a
+                href={`https://wa.me/${whatsappDigits}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-11 items-center gap-2 rounded-lg bg-[#F98636] px-5 text-xs font-semibold text-[#0E1520] transition-colors hover:bg-[#FBA15E]"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Chat on WhatsApp
+              </a>
+              <button
+                type="button"
+                onClick={() => setSetupOpen(true)}
+                className="inline-flex h-11 items-center gap-2 rounded-lg border border-white/20 px-5 text-xs font-semibold text-white transition-colors hover:bg-white/10"
+              >
+                <Database className="h-4 w-4" />
+                Sheet Setup &amp; Image Guide
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Clean Footer */}
+      <footer className="border-t border-[#E5E9F0] bg-[#F6F7F9]">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 py-8 text-xs text-[#526075] sm:flex-row sm:items-center sm:px-6 lg:px-8">
+          <div className="flex items-center gap-2.5">
+            <img
+              src={STORE_CONFIG.logoPath}
+              alt={brandName}
+              className="h-6 w-6 rounded object-cover"
+            />
+            <span>
+              © {new Date().getFullYear()} {brandName} · TikTok: {STORE_CONFIG.tiktokHandle}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-5">
+            <a href="#shop" className="hover:text-[#141D2B]">Shop</a>
+            <a href="#story" className="hover:text-[#141D2B]">Story</a>
+            <a
+              href={`https://wa.me/${whatsappDigits}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[#141D2B]"
+            >
+              WhatsApp
+            </a>
+            <button
+              type="button"
+              onClick={() => setSetupOpen(true)}
+              className="font-semibold text-[#E26E1F] hover:text-[#141D2B]"
+            >
+              Sheet Setup &amp; Guide
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      {/* Toast Feedback */}
+      {toast && (
+        <div
+          role="status"
+          className="pm-fade-up fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-[#0E1520] px-4 py-2.5 text-xs font-medium text-white shadow-xl"
+        >
+          {toast}
+        </div>
+      )}
+
+      {/* Product Detail Modal */}
+      <ProductModal
+        product={activeProduct}
+        whatsappDigits={whatsappDigits}
+        onClose={() => setActiveProduct(null)}
+        onAddToCart={addToCart}
+      />
+
+      {/* Slide-over Cart & Checkout Drawer */}
+      <CartDrawer
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
+        items={cart}
+        promoCodes={promoCodes}
+        appliedPromo={appliedPromo}
+        onApplyPromo={setAppliedPromo}
+        onUpdateQty={updateCartQty}
+        onRemove={removeCartItem}
+        onOrderConfirmed={handleOrderConfirmed}
+        fees={deliveryFees}
+        whatsappDigits={whatsappDigits}
+        bkashNumber={remoteSettings?.bkashNumber}
+        nagadNumber={remoteSettings?.nagadNumber}
+      />
+
+      {/* Google Sheets ERP Setup & Image Size Guide Modal */}
+      <SheetSetupModal
+        open={setupOpen}
+        onClose={() => setSetupOpen(false)}
+        dataSource={dataSource}
+        productCount={products.length}
+        variantCount={inventoryRows.length}
+        bannerCount={banners.length}
+        promoCount={promoCodes.filter((p) => p.active).length}
+        onSyncUrl={handleSyncFromUrl}
+        onResetDefault={handleResetDefault}
+      />
+    </div>
+  );
+}

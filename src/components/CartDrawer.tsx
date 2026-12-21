@@ -281,8 +281,14 @@ export default function CartDrawer({
         {step === 'done' && confirmedOrder ? (
           <div className="flex flex-1 flex-col justify-between overflow-y-auto bg-white p-6">
             <div>
-              <div className="pm-check-pop flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-                <CheckCircle2 className="h-7 w-7" />
+              <div className="relative inline-flex h-14 w-14 items-center justify-center">
+                <span
+                  aria-hidden="true"
+                  className="pm-ring-burst pointer-events-none absolute inset-0 rounded-full border-2 border-emerald-400"
+                />
+                <div className="pm-check-pop relative flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 shadow-[0_0_20px_rgba(16,185,129,0.28)]">
+                  <CheckCircle2 className="h-7 w-7" />
+                </div>
               </div>
               <h3 className="mt-4 font-display text-2xl font-bold text-[#141D2B]">
                 Thank you, {confirmedOrder.customerName}

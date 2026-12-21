@@ -118,7 +118,7 @@ export default function OffersShowcase({ offers, onSelectCategory }: OffersShowc
           return (
             <article
               key={offer.id}
-              className={`pm-offer-card group relative min-w-[85%] snap-center overflow-hidden rounded-2xl bg-gradient-to-br ${theme.bg} p-5 text-white shadow-lg transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl sm:min-w-[65%] sm:p-6 md:min-w-0`}
+              className={`pm-offer-card group relative min-w-[85%] snap-center overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br ${theme.bg} p-5 text-white shadow-lg transition-all duration-300 hover:-translate-y-1.5 hover:border-[#F98636]/55 hover:shadow-[0_18px_36px_-10px_rgba(249,134,54,0.28)] sm:min-w-[65%] sm:p-6 md:min-w-0`}
             >
               {/* Background Photo (if provided in Sheet "Offers" tab) */}
               {offer.imageUrl && (
@@ -136,7 +136,7 @@ export default function OffersShowcase({ offers, onSelectCategory }: OffersShowc
               {/* Subtle animated radial accent */}
               <div
                 aria-hidden="true"
-                className={`pointer-events-none absolute -top-12 -right-12 h-40 w-40 rounded-full blur-3xl transition-opacity duration-500 ${theme.glow}`}
+                className={`pm-offer-glow pointer-events-none absolute -top-12 -right-12 h-40 w-40 rounded-full blur-3xl ${theme.glow}`}
               />
 
               <div className="relative z-10 flex h-full flex-col justify-between gap-4">

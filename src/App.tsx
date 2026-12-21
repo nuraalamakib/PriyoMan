@@ -16,6 +16,8 @@ import {
   ShieldCheck,
   RotateCcw,
   Zap,
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react';
 import { playAddToCartSound, playErrorSound, playSelectSound } from './lib/sounds';
 import { STORE_CONFIG, LOCAL_STORAGE_KEYS } from './config';
@@ -77,7 +79,7 @@ export default function App() {
   const [cartInitialStep, setCartInitialStep] = useState<'bag' | 'checkout'>('bag');
   const [bagBump, setBagBump] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ id: number; message: string; type: 'success' | 'error' | 'info' } | null>(null);
 
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
@@ -181,11 +183,12 @@ export default function App() {
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
+  const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
+    const id = Date.now() + Math.random();
+    setToast({ id, message, type });
     window.setTimeout(() => {
-      setToast((prev) => (prev === msg ? null : prev));
-    }, 2400);
+      setToast((prev) => (prev?.id === id ? null : prev));
+    }, 2800);
   };
 
   const handleSyncFromUrl = async (url: string) => {
@@ -249,7 +252,7 @@ export default function App() {
   const addToCart = (product: Product, variant: ProductVariant, quantity = 1, silent = false) => {
     if (variant.stock <= 0) {
       playErrorSound();
-      showToast('This size is currently out of stock');
+      showToast('This size is currently out of stock', 'error');
       return false;
     }
     const key = variant.sku || `${product.id}__${variant.size}__${variant.color}`;
@@ -285,7 +288,7 @@ export default function App() {
       playAddToCartSound();
       setBagBump(false);
       window.setTimeout(() => setBagBump(true), 10);
-      window.setTimeout(() => setBagBump(false), 400);
+      window.setTimeout(() => setBagBump(false), 680);
       showToast(`Added ${product.name} (${variant.size}) to cart`);
     }
     return true;
@@ -313,6 +316,7 @@ export default function App() {
       })
     );
     setCart([]);
+    showToast(`Order ${order.orderId} confirmed!`, 'success');
   };
 
   const updateCartQty = (key: string, delta: number) => {
@@ -445,20 +449,20 @@ export default function App() {
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-40 border-b border-[#E5E9F0] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-3.5 sm:gap-8 sm:px-6 lg:px-8">
-          {/* Zone 1: Prominent Logo-Matched Wordmark */}
+          {/* Zone 1: Balanced Logo & Highlighted Wordmark */}
           <a
             href="#top"
-            className="flex items-center gap-2.5 font-display text-[22px] font-extrabold tracking-tight text-[#141D2B] whitespace-nowrap shrink-0 sm:gap-3 sm:text-2xl"
+            className="group flex items-center gap-2 font-display text-[20px] font-extrabold leading-none tracking-[-0.02em] text-[#141D2B] whitespace-nowrap shrink-0 sm:gap-2.5 sm:text-[23px]"
           >
             <img
               src={STORE_CONFIG.logoPath}
               alt={`${brandName} logo`}
-              className="h-9 w-9 rounded-lg object-cover shadow-xs ring-1 ring-[#141D2B]/10 sm:h-10 sm:w-10"
+              className="pm-logo-pulse h-8 w-8 rounded-lg object-cover transition-transform duration-300 group-hover:scale-105 sm:h-9 sm:w-9"
             />
             {brandName.toLowerCase() === 'priyoman' ? (
               <span className="leading-none">
                 <span className="text-[#141D2B]">Priyo</span>
-                <span className="text-[#E26E1F]">Man</span>
+                <span className="pm-brand-shimmer">Man</span>
               </span>
             ) : (
               <span className="leading-none">{brandName}</span>
@@ -469,7 +473,7 @@ export default function App() {
           <nav className="hidden items-center gap-7 text-sm font-medium text-[#465468] md:flex">
             <a
               href="#shop"
-              className="transition-colors hover:text-[#141D2B] hover:underline decoration-[#F98636] decoration-2 underline-offset-8 whitespace-nowrap shrink-0"
+              className="pm-nav-link transition-colors hover:text-[#141D2B] whitespace-nowrap shrink-0"
             >
               Shop
             </a>
@@ -528,13 +532,13 @@ export default function App() {
 
             <a
               href="#contact"
-              className="transition-colors hover:text-[#141D2B] hover:underline decoration-[#F98636] decoration-2 underline-offset-8 whitespace-nowrap shrink-0"
+              className="pm-nav-link transition-colors hover:text-[#141D2B] whitespace-nowrap shrink-0"
             >
               Contact
             </a>
           </nav>
 
-          {/* Zone 3: Refined Light Logo-Matched Cart Action (Glitch Icon) */}
+          {/* Zone 3: Refined Light Logo-Matched Cart Action (Glitch/Shake ONLY on Add to Cart) */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -544,12 +548,12 @@ export default function App() {
                 setCartOpen(true);
               }}
               aria-label={`Open cart (${bagCount} items)`}
-              className={`group pm-btn-shine pm-cart-glitch-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-[#F5C59D] bg-[#FFF7F0] px-3 text-xs font-semibold text-[#141D2B] hover:border-[#F98636] hover:bg-[#F98636] hover:text-[#0E1520] whitespace-nowrap shrink-0 sm:h-10 sm:gap-2 sm:px-3.5 ${
+              className={`group pm-btn-shine inline-flex h-9 items-center gap-1.5 rounded-full border border-[#F5C59D] bg-[#FFF7F0] px-3 text-xs font-semibold text-[#141D2B] shadow-[0_1px_4px_rgba(249,134,54,0.14)] hover:border-[#F98636] hover:bg-[#F98636] hover:text-[#0E1520] whitespace-nowrap shrink-0 sm:h-10 sm:gap-2 sm:px-3.5 ${
                 bagBump ? 'pm-bag-bump' : ''
               }`}
             >
-              <ShoppingCart className="pm-cart-glitch-icon h-4 w-4 text-[#E26E1F] transition-colors group-hover:text-[#0E1520]" />
-              <span className="pm-cart-glitch-icon">Cart</span>
+              <ShoppingCart className="pm-cart-burst-icon h-4 w-4 text-[#E26E1F] transition-colors group-hover:text-[#0E1520]" />
+              <span className="pm-cart-burst-icon">Cart</span>
               {bagCount > 0 && (
                 <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#141D2B] px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold text-white tabular-nums transition-colors group-hover:bg-[#0E1520]">
                   {bagCount}
@@ -661,7 +665,7 @@ export default function App() {
                 key={cat.name}
                 type="button"
                 onClick={() => selectCategory(cat.name, 'All', true)}
-                className={`group overflow-hidden rounded-xl border bg-white text-left transition-all duration-200 hover:-translate-y-1 hover:shadow-md ${
+                className={`pm-neon-card group overflow-hidden rounded-xl border bg-white text-left ${
                   active ? 'border-[#F98636] ring-2 ring-[#F98636]/25' : 'border-[#E5E9F0]'
                 }`}
               >
@@ -751,7 +755,7 @@ export default function App() {
                 disabled={isRefreshing}
                 onClick={() =>
                   handleSyncFromUrl(getActiveAppsScriptUrl()).catch(() =>
-                    showToast('Sync failed — check Sheet URL')
+                    showToast('Sync failed — check Sheet URL', 'error')
                   )
                 }
                 title="Refresh live stock from Google Sheet"
@@ -844,7 +848,7 @@ export default function App() {
             return (
               <article
                 key={product.id}
-                className={`pm-card-motion flex flex-col overflow-hidden rounded-xl border border-[#E5E9F0] bg-white hover:border-[#CBD5E1] hover:shadow-lg ${
+                className={`pm-neon-card flex flex-col overflow-hidden rounded-xl border border-[#E5E9F0] bg-white ${
                   compact ? 'h-full w-[68vw] max-w-[260px] shrink-0 snap-start sm:w-[250px] lg:w-auto lg:max-w-none' : ''
                 }`}
               >
@@ -1070,7 +1074,7 @@ export default function App() {
                 <div className="flex items-end justify-between gap-3 border-b border-[#E5E9F0] pb-3">
                   <div>
                     <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#E26E1F]">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#F98636]" aria-hidden="true" />
+                      <span className="pm-neon-dot h-1.5 w-1.5 rounded-full bg-[#F98636]" aria-hidden="true" />
                       Top Picks
                     </div>
                     <h3 className="mt-0.5 font-display text-xl font-bold tracking-tight text-[#141D2B] sm:text-2xl">
@@ -1169,11 +1173,11 @@ export default function App() {
         </div>
 
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:gap-8 lg:px-8 lg:py-16">
-          <div className="flex flex-col justify-between rounded-2xl border border-[#F5CFB0] bg-gradient-to-br from-[#FFF7F0] via-[#FFF2E6] to-[#FFE8D4] p-7 text-[#141D2B] shadow-sm sm:p-8 lg:col-span-6">
+          <div className="pm-neon-card flex flex-col justify-between rounded-2xl border border-[#F5CFB0] bg-gradient-to-br from-[#FFF7F0] via-[#FFF2E6] to-[#FFE8D4] p-7 text-[#141D2B] shadow-sm sm:p-8 lg:col-span-6">
             <div>
               <div className="flex items-center justify-between gap-3">
                 <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#E26E1F]">
-                  <span className="h-2 w-2 rounded-full bg-[#F98636]" aria-hidden="true" />
+                  <span className="pm-neon-dot h-2 w-2 rounded-full bg-[#F98636]" aria-hidden="true" />
                   About {brandName}
                 </div>
                 <img
@@ -1216,11 +1220,11 @@ export default function App() {
 
           <div
             id="contact"
-            className="flex flex-col justify-between rounded-2xl bg-[#141D2B] p-7 text-white shadow-sm sm:p-8 lg:col-span-6"
+            className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#141D2B] p-7 text-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-[#F98636]/55 hover:shadow-[0_16px_32px_-12px_rgba(249,134,54,0.28)] sm:p-8 lg:col-span-6"
           >
             <div>
               <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#F98636]">
-                <span className="h-2 w-2 rounded-full bg-[#F98636]" aria-hidden="true" />
+                <span className="pm-neon-dot h-2 w-2 rounded-full bg-[#F98636]" aria-hidden="true" />
                 Office &amp; Display Center
               </div>
               <h3 className="mt-3 font-display text-2xl font-bold sm:text-3xl">Visit or Order Directly</h3>
@@ -1323,7 +1327,7 @@ export default function App() {
                     rel="noopener noreferrer"
                     aria-label={social.label}
                     title={social.label}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white transition-all hover:-translate-y-0.5 hover:border-[#F98636] hover:bg-[#F98636] hover:text-[#0E1520]"
+                    className="pm-social-neon inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-white"
                   >
                     {social.icon}
                   </a>
@@ -1340,13 +1344,28 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Toast Feedback */}
+      {/* Animated Neon Popup Toast Message */}
       {toast && (
         <div
+          key={toast.id}
           role="status"
-          className="pm-fade-up fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-[#0E1520] px-4 py-2.5 text-xs font-medium text-white shadow-xl"
+          className={`pm-toast-in fixed bottom-5 left-1/2 z-50 flex max-w-[92vw] flex-col overflow-hidden rounded-xl border bg-[#0E1520]/95 text-white shadow-[0_12px_32px_rgba(14,21,32,0.45),0_0_18px_rgba(249,134,54,0.28)] backdrop-blur-md ${
+            toast.type === 'error' ? 'border-red-400/60' : 'border-[#F98636]/55'
+          }`}
         >
-          {toast}
+          <div className="flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold">
+            {toast.type === 'error' ? (
+              <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+            ) : (
+              <CheckCircle2 className="pm-check-pop h-4 w-4 shrink-0 text-[#F98636]" />
+            )}
+            <span className="leading-snug">{toast.message}</span>
+          </div>
+          <div
+            className={`pm-toast-bar h-[2px] w-full ${
+              toast.type === 'error' ? 'bg-red-400' : 'bg-gradient-to-r from-[#F98636] to-[#FFD0A1]'
+            }`}
+          />
         </div>
       )}
 

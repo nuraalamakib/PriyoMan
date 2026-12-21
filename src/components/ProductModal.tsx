@@ -92,97 +92,100 @@ export default function ProductModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#0E1520]/65 p-0 sm:items-center sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0E1520]/65 p-2.5 sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={product.name}
       onClick={onClose}
     >
       <div
-        className="pm-modal-in relative grid w-full max-w-4xl grid-cols-1 overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:max-h-[92vh] sm:grid-cols-2 sm:rounded-2xl"
+        className="pm-modal-in relative grid max-h-[88vh] w-full max-w-4xl grid-cols-[43%_57%] overflow-hidden rounded-2xl bg-white shadow-2xl sm:max-h-[92vh] sm:grid-cols-2"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           type="button"
           onClick={onClose}
           aria-label="Close product view"
-          className="absolute top-3.5 right-3.5 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-[#141D2B] shadow-sm transition-colors hover:bg-[#141D2B] hover:text-white"
+          className="absolute top-2.5 right-2.5 z-20 inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/95 text-[#141D2B] shadow-sm transition-colors hover:bg-[#141D2B] hover:text-white sm:top-3.5 sm:right-3.5 sm:h-9 sm:w-9"
         >
-          <X className="h-4.5 w-4.5" />
+          <X className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
         </button>
 
-        {/* Left: Product Image Stage with Magnifying-Glass Zoom */}
-        <div className="relative aspect-[4/4] w-full bg-[#ECEFF3] sm:aspect-auto sm:min-h-[500px]">
+        {/* Left: Product Image Stage with Press-and-Hold Magnifying Glass */}
+        <div className="relative h-full min-h-[290px] w-full bg-[#ECEFF3] sm:min-h-[500px]">
           <ZoomableImage
             silhouette={product.silhouette}
             colorHex={activeColorObj?.colorHex || '#192334'}
             imageUrl={displayImage}
             alt={`${product.name} in ${activeColorObj?.color || ''}`}
-            showToggleButton
             lensSize={156}
             zoomFactor={2.4}
           />
         </div>
 
-        {/* Right: Contiguous Purchase Module */}
-        <div className="flex max-h-[64vh] flex-col overflow-y-auto p-6 sm:max-h-[92vh] sm:p-8">
-          <div className="flex flex-wrap items-center gap-2 text-[12px] font-medium text-[#526075]">
-            <span>{product.category}</span>
+        {/* Right: Compact Details & Purchase Controls (fits cleanly beside picture on mobile) */}
+        <div className="flex max-h-[88vh] min-w-0 flex-col overflow-y-auto p-3.5 pr-3 sm:max-h-[92vh] sm:p-8">
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 pr-7 text-[10px] font-medium text-[#526075] sm:gap-2 sm:pr-0 sm:text-[12px]">
+            <span className="truncate">{product.category}</span>
             <span aria-hidden="true">·</span>
-            <span>{product.subcategory}</span>
+            <span className="truncate">{product.subcategory}</span>
             {activeVariant?.sku && (
               <>
-                <span aria-hidden="true">·</span>
-                <span className="font-mono text-[11px]">{activeVariant.sku}</span>
+                <span aria-hidden="true" className="hidden sm:inline">·</span>
+                <span className="hidden font-mono text-[11px] sm:inline">{activeVariant.sku}</span>
               </>
             )}
           </div>
 
-          <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-[#141D2B] sm:text-3xl">
+          <h2 className="mt-1.5 pr-6 font-display text-base leading-tight font-bold tracking-tight text-[#141D2B] sm:mt-2 sm:pr-0 sm:text-3xl">
             {product.name}
           </h2>
 
-          <div className="mt-3 flex items-baseline gap-3">
-            <span className="font-display text-2xl font-bold text-[#141D2B] tabular-nums">
+          <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5 sm:mt-3 sm:gap-3">
+            <span className="font-display text-lg font-bold text-[#141D2B] tabular-nums sm:text-2xl">
               {formatBDT(price)}
             </span>
             {compare && compare > price && (
               <>
-                <span className="text-sm text-[#6B778C] line-through tabular-nums">
+                <span className="text-[11px] text-[#6B778C] line-through tabular-nums sm:text-sm">
                   {formatBDT(compare)}
                 </span>
-                <span className="text-xs font-semibold text-[#E26E1F]">Save {savings}%</span>
+                <span className="text-[10px] font-semibold text-[#E26E1F] sm:text-xs">
+                  -{savings}%
+                </span>
               </>
             )}
           </div>
 
-          <p className="mt-3 text-sm leading-relaxed text-[#465468]">{product.description}</p>
+          <p className="mt-1.5 text-[11px] leading-snug text-[#465468] sm:mt-3 sm:text-sm sm:leading-relaxed">
+            {product.description}
+          </p>
 
-          <div className="mt-3 grid grid-cols-2 gap-2.5 rounded-xl border border-[#E5E9F0] bg-[#F8FAFC] p-3 text-xs">
-            <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B778C]">
+          <div className="mt-2 grid grid-cols-2 gap-1.5 rounded-lg border border-[#E5E9F0] bg-[#F8FAFC] p-2 text-[10px] sm:mt-3 sm:gap-2.5 sm:rounded-xl sm:p-3 sm:text-xs">
+            <div className="min-w-0">
+              <div className="text-[9px] font-semibold uppercase tracking-wider text-[#6B778C] sm:text-[10px]">
                 Fabric
               </div>
-              <div className="mt-0.5 font-semibold text-[#141D2B]">
+              <div className="mt-0.5 truncate font-semibold text-[#141D2B]">
                 {product.fabric || 'Premium Cotton'}
               </div>
             </div>
-            <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B778C]">
-                GSM (Weight)
+            <div className="min-w-0">
+              <div className="text-[9px] font-semibold uppercase tracking-wider text-[#6B778C] sm:text-[10px]">
+                GSM
               </div>
-              <div className="mt-0.5 font-mono font-semibold text-[#141D2B]">
+              <div className="mt-0.5 truncate font-mono font-semibold text-[#141D2B]">
                 {product.gsm || 'Standard'}
               </div>
             </div>
           </div>
 
           {/* Color Swatches */}
-          <div className="mt-4">
-            <div className="text-xs font-semibold text-[#141D2B]">
+          <div className="mt-2.5 sm:mt-4">
+            <div className="text-[10px] font-semibold text-[#141D2B] sm:text-xs">
               Color: <span className="font-normal text-[#526075]">{activeColorObj?.color}</span>
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-2.5">
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 sm:mt-2 sm:gap-2.5">
               {product.colors.map((c, idx) => {
                 const active = idx === colorIdx;
                 const soldOut = c.totalStock <= 0;
@@ -193,7 +196,7 @@ export default function ProductModal({
                     title={soldOut ? `${c.color} (Out of stock)` : `${c.color} (${c.totalStock} in stock)`}
                     aria-label={`Select color ${c.color}`}
                     onClick={() => handleSelectColor(idx)}
-                    className={`relative h-8 w-8 rounded-full border transition-transform ${
+                    className={`relative h-6 w-6 rounded-full border transition-transform sm:h-8 sm:w-8 ${
                       active
                         ? 'scale-105 border-[#F98636] ring-2 ring-[#F98636]/40'
                         : 'border-[#CBD5E1] hover:scale-105'
@@ -202,7 +205,7 @@ export default function ProductModal({
                   >
                     {soldOut && (
                       <span className="absolute inset-0 flex items-center justify-center">
-                        <span className="block h-[2px] w-7 rotate-45 bg-red-500" />
+                        <span className="block h-[2px] w-5 rotate-45 bg-red-500 sm:w-7" />
                       </span>
                     )}
                   </button>
@@ -212,11 +215,11 @@ export default function ProductModal({
           </div>
 
           {/* Per-Size Selector with exact live Stock */}
-          <div className="mt-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#141D2B]">Available Sizes</span>
+          <div className="mt-2.5 sm:mt-4">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[10px] font-semibold text-[#141D2B] sm:text-xs">Sizes</span>
               <span
-                className={`text-xs font-semibold ${
+                className={`text-[10px] font-semibold sm:text-xs ${
                   stock === 0
                     ? 'text-red-600'
                     : stock <= 3
@@ -225,14 +228,14 @@ export default function ProductModal({
                 }`}
               >
                 {stock === 0
-                  ? 'Out of stock'
+                  ? 'Sold out'
                   : stock <= 3
-                    ? `Only ${stock} left`
+                    ? `${stock} left`
                     : `${stock} in stock`}
               </span>
             </div>
 
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-1.5 flex flex-wrap gap-1 sm:mt-2 sm:gap-2">
               {activeColorObj?.sizes.map((variant) => {
                 const active = variant.size === selectedSize;
                 const out = variant.stock <= 0;
@@ -246,7 +249,7 @@ export default function ProductModal({
                       setSelectedSize(variant.size);
                       setQty(1);
                     }}
-                    className={`relative min-w-[54px] rounded-lg border px-3 py-2 text-xs font-semibold transition-all whitespace-nowrap shrink-0 active:scale-95 ${
+                    className={`relative min-w-[34px] rounded-md border px-2 py-1 text-[10px] font-semibold transition-all whitespace-nowrap shrink-0 active:scale-95 sm:min-w-[54px] sm:rounded-lg sm:px-3 sm:py-2 sm:text-xs ${
                       out
                         ? 'cursor-not-allowed border-[#E2E8F0] bg-[#F1F5F9] text-[#94A3B8] line-through'
                         : active
@@ -263,18 +266,18 @@ export default function ProductModal({
           </div>
 
           {/* Quantity Row */}
-          <div className="mt-5 flex items-center justify-between gap-3">
-            <span className="text-xs font-semibold text-[#141D2B]">Quantity</span>
-            <div className="flex items-center rounded-lg border border-[#D5DCE6] bg-[#F8FAFC]">
+          <div className="mt-3 flex items-center justify-between gap-2 sm:mt-5 sm:gap-3">
+            <span className="text-[10px] font-semibold text-[#141D2B] sm:text-xs">Qty</span>
+            <div className="flex items-center rounded-md border border-[#D5DCE6] bg-[#F8FAFC] sm:rounded-lg">
               <button
                 type="button"
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
                 aria-label="Decrease quantity"
-                className="flex h-9 w-9 items-center justify-center text-[#141D2B] hover:bg-[#E8EDF3]"
+                className="flex h-7 w-7 items-center justify-center text-[#141D2B] hover:bg-[#E8EDF3] sm:h-9 sm:w-9"
               >
-                <Minus className="h-3.5 w-3.5" />
+                <Minus className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
               </button>
-              <span className="w-9 text-center font-mono text-sm font-semibold tabular-nums">
+              <span className="w-7 text-center font-mono text-xs font-semibold tabular-nums sm:w-9 sm:text-sm">
                 {qty}
               </span>
               <button
@@ -282,20 +285,20 @@ export default function ProductModal({
                 disabled={qty >= stock}
                 onClick={() => setQty((q) => Math.min(Math.max(1, stock), q + 1))}
                 aria-label="Increase quantity"
-                className="flex h-9 w-9 items-center justify-center text-[#141D2B] hover:bg-[#E8EDF3] disabled:opacity-40"
+                className="flex h-7 w-7 items-center justify-center text-[#141D2B] hover:bg-[#E8EDF3] disabled:opacity-40 sm:h-9 sm:w-9"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
               </button>
             </div>
           </div>
 
           {/* Premium Animated Add to Cart + Buy Now Action Buttons */}
-          <div className="mt-4 grid grid-cols-2 gap-2.5">
+          <div className="mt-3 grid grid-cols-1 gap-1.5 sm:mt-4 sm:grid-cols-2 sm:gap-2.5">
             <button
               type="button"
               disabled={stock <= 0}
               onClick={handleAdd}
-              className={`pm-btn-shine flex h-11 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-bold tracking-wide whitespace-nowrap shrink-0 sm:h-12 sm:gap-2 sm:px-4 ${
+              className={`pm-btn-shine flex h-9 items-center justify-center gap-1.5 rounded-lg border px-2 text-[11px] font-bold tracking-wide whitespace-nowrap sm:h-12 sm:gap-2 sm:px-4 sm:text-xs ${
                 added
                   ? 'border-emerald-600 bg-emerald-600 text-white'
                   : stock <= 0
@@ -305,11 +308,11 @@ export default function ProductModal({
             >
               {added ? (
                 <>
-                  <Check className="h-4 w-4 pm-check-pop" /> Added!
+                  <Check className="h-3.5 w-3.5 pm-check-pop sm:h-4 sm:w-4" /> Added!
                 </>
               ) : (
                 <>
-                  <ShoppingCart className="h-4 w-4" /> Add to Cart
+                  <ShoppingCart className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Add to Cart
                 </>
               )}
             </button>
@@ -318,13 +321,13 @@ export default function ProductModal({
               type="button"
               disabled={stock <= 0}
               onClick={handleBuyNow}
-              className={`pm-btn-shine flex h-11 items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-bold tracking-wide whitespace-nowrap shrink-0 shadow-sm sm:h-12 sm:gap-2 sm:px-4 ${
+              className={`pm-btn-shine flex h-9 items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-bold tracking-wide whitespace-nowrap shadow-sm sm:h-12 sm:gap-2 sm:px-4 sm:text-xs ${
                 stock <= 0
                   ? 'cursor-not-allowed bg-slate-200 text-slate-500'
                   : 'bg-[#F98636] text-[#0E1520] hover:bg-[#E26E1F] hover:text-white'
               }`}
             >
-              <Zap className="h-4 w-4 shrink-0" />
+              <Zap className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
               <span>Buy Now</span>
             </button>
           </div>
@@ -333,10 +336,10 @@ export default function ProductModal({
             href={whatsappInquiry}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#D5DCE6] text-xs font-semibold text-[#141D2B] transition-colors hover:border-[#141D2B] hover:bg-[#F6F7F9]"
+            className="mt-2 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-[#D5DCE6] px-2 text-[10px] font-semibold text-[#141D2B] transition-colors hover:border-[#141D2B] hover:bg-[#F6F7F9] sm:mt-3 sm:h-10 sm:gap-2 sm:text-xs"
           >
-            <MessageCircle className="h-4 w-4 text-emerald-600" />
-            Ask on WhatsApp ({STORE_CONFIG.phoneDisplay})
+            <MessageCircle className="h-3.5 w-3.5 shrink-0 text-emerald-600 sm:h-4 sm:w-4" />
+            <span className="truncate">WhatsApp ({STORE_CONFIG.phoneDisplay})</span>
           </a>
         </div>
       </div>

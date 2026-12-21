@@ -239,26 +239,26 @@
 
 @keyframes pm-cart-btn-border {
   0%, 72%, 100% {
-    box-shadow: 0 2px 8px rgba(14, 21, 32, 0.16);
+    box-shadow: 0 1px 4px rgba(249, 134, 54, 0.14);
   }
   75% {
-    box-shadow: -2px 0 0 rgba(249, 134, 54, 0.75), 2px 0 0 rgba(56, 189, 248, 0.65);
+    box-shadow: -1.5px 0 0 rgba(249, 134, 54, 0.55), 1.5px 0 0 rgba(20, 29, 43, 0.25);
   }
   78% {
-    box-shadow: 2px 0 0 rgba(249, 134, 54, 0.6), -1px 0 0 rgba(251, 113, 133, 0.55);
+    box-shadow: 1.5px 0 0 rgba(249, 134, 54, 0.45), -1px 0 0 rgba(20, 29, 43, 0.2);
   }
   89% {
-    box-shadow: -1.5px 0 0 rgba(249, 134, 54, 0.7), 1.5px 0 0 rgba(56, 189, 248, 0.55);
+    box-shadow: -1px 0 0 rgba(249, 134, 54, 0.45), 1px 0 0 rgba(20, 29, 43, 0.2);
   }
 }
 
 .pm-cart-glitch-icon {
-  animation: pm-cart-glitch 2.4s steps(1, end) infinite;
+  animation: pm-cart-glitch 2.8s steps(1, end) infinite;
   will-change: transform, filter;
 }
 
 .pm-cart-glitch-btn {
-  animation: pm-cart-btn-border 2.4s steps(1, end) infinite;
+  animation: pm-cart-btn-border 2.8s steps(1, end) infinite;
 }
 
 /* Subtle check pop on selected payment card */

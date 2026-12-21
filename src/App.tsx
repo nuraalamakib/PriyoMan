@@ -42,7 +42,6 @@ import {
 import HeroBannerSlider from './components/HeroBannerSlider';
 import OffersShowcase from './components/OffersShowcase';
 import GarmentVisual from './components/GarmentVisual';
-import ZoomableImage from './components/ZoomableImage';
 import ProductModal from './components/ProductModal';
 import CartDrawer from './components/CartDrawer';
 import SheetSetupModal from './components/SheetSetupModal';
@@ -444,17 +443,24 @@ export default function App() {
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-40 border-b border-[#E5E9F0] bg-white/95 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-3.5 sm:gap-8 sm:px-6 lg:px-8">
-          {/* Zone 1: Wordmark */}
+          {/* Zone 1: Prominent Logo-Matched Wordmark */}
           <a
             href="#top"
-            className="flex items-center gap-2.5 font-display text-xl font-bold tracking-tight text-[#141D2B] whitespace-nowrap shrink-0"
+            className="flex items-center gap-2.5 font-display text-[22px] font-extrabold tracking-tight text-[#141D2B] whitespace-nowrap shrink-0 sm:gap-3 sm:text-2xl"
           >
             <img
               src={STORE_CONFIG.logoPath}
               alt={`${brandName} logo`}
-              className="h-8 w-8 rounded-md object-cover"
+              className="h-9 w-9 rounded-lg object-cover shadow-xs ring-1 ring-[#141D2B]/10 sm:h-10 sm:w-10"
             />
-            <span>{brandName}</span>
+            {brandName.toLowerCase() === 'priyoman' ? (
+              <span className="leading-none">
+                <span className="text-[#141D2B]">Priyo</span>
+                <span className="text-[#E26E1F]">Man</span>
+              </span>
+            ) : (
+              <span className="leading-none">{brandName}</span>
+            )}
           </a>
 
           {/* Zone 2: Clean Nav Links */}
@@ -526,7 +532,7 @@ export default function App() {
             </a>
           </nav>
 
-          {/* Zone 3: Single Primary Action (Animated Glitch Cart) */}
+          {/* Zone 3: Refined Light Logo-Matched Cart Action (Glitch Icon) */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
@@ -536,15 +542,15 @@ export default function App() {
                 setCartOpen(true);
               }}
               aria-label={`Open cart (${bagCount} items)`}
-              className={`group pm-btn-shine pm-cart-glitch-btn inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#141D2B] px-3 text-xs font-semibold text-white hover:bg-[#F98636] hover:text-[#0E1520] whitespace-nowrap shrink-0 sm:gap-2 sm:px-4 ${
+              className={`group pm-btn-shine pm-cart-glitch-btn inline-flex h-9 items-center gap-1.5 rounded-full border border-[#F5C59D] bg-[#FFF7F0] px-3 text-xs font-semibold text-[#141D2B] hover:border-[#F98636] hover:bg-[#F98636] hover:text-[#0E1520] whitespace-nowrap shrink-0 sm:h-10 sm:gap-2 sm:px-3.5 ${
                 bagBump ? 'pm-bag-bump' : ''
               }`}
             >
-              <ShoppingCart className="pm-cart-glitch-icon h-4 w-4 text-[#F98636] group-hover:text-[#0E1520]" />
+              <ShoppingCart className="pm-cart-glitch-icon h-4 w-4 text-[#E26E1F] transition-colors group-hover:text-[#0E1520]" />
               <span className="pm-cart-glitch-icon">Cart</span>
               {bagCount > 0 && (
-                <span className="font-mono tabular-nums text-[#F98636] group-hover:text-[#0E1520]">
-                  ({bagCount})
+                <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-[#141D2B] px-1.5 py-0.5 font-mono text-[10px] leading-none font-bold text-white tabular-nums transition-colors group-hover:bg-[#0E1520]">
+                  {bagCount}
                 </span>
               )}
             </button>
@@ -850,27 +856,18 @@ export default function App() {
                   key={product.id}
                   className="pm-card-motion flex flex-col overflow-hidden rounded-xl border border-[#E5E9F0] bg-white hover:border-[#CBD5E1] hover:shadow-lg"
                 >
-                  {/* Uniform 4:5 Apparel Aspect Stage with Magnifying-Glass Zoom */}
-                  <div
-                    role="button"
-                    tabIndex={0}
+                  {/* Uniform 4:5 Apparel Aspect Stage (opens detailed view with zoom) */}
+                  <button
+                    type="button"
                     onClick={() => setActiveProduct(product)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setActiveProduct(product);
-                      }
-                    }}
                     className="group relative aspect-[4/5] w-full overflow-hidden bg-[#ECEFF3] text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F98636]"
                   >
-                    <ZoomableImage
+                    <GarmentVisual
                       silhouette={product.silhouette}
                       colorHex={cardHex}
                       imageUrl={cardImg}
                       alt={`${product.name} in ${activeColor?.color || ''}`}
-                      compactCard
-                      lensSize={124}
-                      zoomFactor={2.2}
+                      className="transition-transform duration-500 group-hover:scale-[1.04]"
                     />
                     {product.badge && (
                       <span className="pointer-events-none absolute top-3 left-3 z-10 rounded bg-white/90 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-[#141D2B]">
@@ -882,7 +879,7 @@ export default function App() {
                         Out of Stock
                       </div>
                     )}
-                  </div>
+                  </button>
 
                   {/* Product Details */}
                   <div className="flex flex-1 flex-col p-5">

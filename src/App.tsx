@@ -969,21 +969,23 @@ export default function App() {
             !inStockOnly &&
             sortBy === 'featured';
 
-          const renderProductCard = (product: Product, compact = false) => {
+          const renderProductCard = (product: Product, _compact = false) => {
             const cIdx = cardColorSelection[product.id] ?? 0;
             const activeColor = product.colors[cIdx] || product.colors[0];
             const cardImg = activeColor?.imageUrl || product.defaultImageUrl;
             const cardHex = activeColor?.colorHex || '#192334';
             const price = activeColor?.sizes[0]?.sellPrice ?? product.minPrice;
+            const savings =
+              product.compareAtPrice && product.compareAtPrice > price
+                ? Math.round(((product.compareAtPrice - price) / product.compareAtPrice) * 100)
+                : 0;
 
             return (
               <article
                 key={product.id}
-                className={`pm-neon-card flex flex-col overflow-hidden rounded-xl border border-[#E5E9F0] bg-white ${
-                  compact ? 'h-full w-[68vw] max-w-[260px] shrink-0 snap-start sm:w-[250px] lg:w-auto lg:max-w-none' : ''
-                }`}
+                className="pm-neon-card flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#E5E9F0] bg-white"
               >
-                {/* Uniform 4:5 Apparel Aspect Stage (opens detailed view with zoom) */}
+                {/* Uniform 4:5 Apparel Aspect Stage (opens detailed view with zoom & related items) */}
                 <button
                   type="button"
                   onClick={() => setActiveProduct(product)}
@@ -996,21 +998,30 @@ export default function App() {
                     alt={`${product.name} in ${activeColor?.color || ''}`}
                     className="transition-transform duration-500 group-hover:scale-[1.04]"
                   />
-                  {product.badge && (
-                    <span className="pointer-events-none absolute top-2.5 left-2.5 z-10 rounded bg-white/90 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#141D2B] sm:text-[11px]">
-                      {product.badge}
-                    </span>
+                  {(product.badge || savings > 0) && (
+                    <div className="pointer-events-none absolute top-1.5 left-1.5 z-10 flex flex-wrap items-center gap-1 sm:top-2.5 sm:left-2.5">
+                      {product.badge && (
+                        <span className="rounded bg-white/92 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-[#141D2B] shadow-2xs sm:px-2 sm:text-[10.5px]">
+                          {product.badge}
+                        </span>
+                      )}
+                      {savings > 0 && (
+                        <span className="rounded bg-[#F98636] px-1.5 py-0.5 text-[9px] font-extrabold text-[#0E1520] shadow-2xs sm:text-[10px]">
+                          -{savings}%
+                        </span>
+                      )}
+                    </div>
                   )}
                   {product.totalStock <= 0 && (
-                    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-white/60 text-xs font-bold tracking-wide text-[#141D2B]">
+                    <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-white/60 text-[11px] font-bold tracking-wide text-[#141D2B] sm:text-xs">
                       Out of Stock
                     </div>
                   )}
                 </button>
 
-                {/* Product Details */}
-                <div className={`flex flex-1 flex-col ${compact ? 'p-3.5 sm:p-4' : 'p-5'}`}>
-                  <div className="flex items-center justify-between gap-2 text-[10px] font-medium text-[#6B778C] sm:text-[11px]">
+                {/* Compact Mobile-First Product Details */}
+                <div className="flex flex-1 flex-col p-2.5 sm:p-3.5 lg:p-4">
+                  <div className="flex items-center justify-between gap-1 text-[9.5px] font-medium text-[#6B778C] sm:gap-2 sm:text-[11px]">
                     <span className="truncate">{product.subcategory}</span>
                     <span
                       className={`shrink-0 tabular-nums ${
@@ -1025,7 +1036,7 @@ export default function App() {
                     </span>
                   </div>
                   {(product.fabric || product.gsm) && (
-                    <div className="mt-0.5 truncate text-[10px] text-[#526075] sm:mt-1 sm:text-[11px]">
+                    <div className="mt-0.5 truncate text-[9.5px] text-[#526075] sm:mt-1 sm:text-[11px]">
                       {product.fabric}
                       {product.fabric && product.gsm ? ' · ' : ''}
                       {product.gsm && (
@@ -1037,15 +1048,13 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setActiveProduct(product)}
-                    className={`mt-1 truncate text-left font-display font-semibold text-[#141D2B] transition-colors hover:text-[#E26E1F] ${
-                      compact ? 'text-[14px] sm:text-[15px]' : 'text-[17px]'
-                    }`}
+                    className="mt-0.5 line-clamp-2 min-h-[2.45em] text-left font-display text-[12px] leading-snug font-semibold text-[#141D2B] transition-colors hover:text-[#E26E1F] sm:mt-1 sm:line-clamp-1 sm:min-h-0 sm:text-[14px] lg:text-[15px]"
                   >
                     {product.name}
                   </button>
 
                   {/* Color Swatches */}
-                  <div className={`flex items-center gap-1.5 ${compact ? 'mt-2' : 'mt-3 gap-2'}`}>
+                  <div className="mt-1.5 flex items-center gap-1 sm:mt-2 sm:gap-1.5">
                     {product.colors.map((c, idx) => {
                       const selected = idx === cIdx;
                       return (
@@ -1057,9 +1066,7 @@ export default function App() {
                           onClick={() =>
                             setCardColorSelection((prev) => ({ ...prev, [product.id]: idx }))
                           }
-                          className={`rounded-full border transition-transform ${
-                            compact ? 'h-4 w-4 sm:h-4.5 sm:w-4.5' : 'h-5 w-5'
-                          } ${
+                          className={`h-3.5 w-3.5 shrink-0 rounded-full border transition-transform sm:h-4 sm:w-4 ${
                             selected
                               ? 'scale-110 border-[#F98636] ring-2 ring-[#F98636]/30'
                               : 'border-[#CBD5E1] hover:scale-105'
@@ -1068,13 +1075,13 @@ export default function App() {
                         />
                       );
                     })}
-                    <span className="ml-0.5 truncate text-[10px] text-[#6B778C] sm:text-[11px]">
+                    <span className="ml-0.5 truncate text-[9.5px] text-[#6B778C] sm:text-[11px]">
                       {activeColor?.color}
                     </span>
                   </div>
 
                   {/* Live Per-Size Availability Strip */}
-                  <div className={`flex flex-wrap items-center gap-1 ${compact ? 'mt-2' : 'mt-3 gap-1.5'}`}>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1 sm:mt-2">
                     {activeColor?.sizes.map((variant) => {
                       const out = variant.stock <= 0;
                       return (
@@ -1088,11 +1095,7 @@ export default function App() {
                               ? `${variant.size} sold out`
                               : `Quick add ${variant.size} (${variant.stock} left)`
                           }
-                          className={`rounded border font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                            compact
-                              ? 'min-w-[28px] px-1.5 py-0.5 text-[10px]'
-                              : 'min-w-[34px] px-2 py-1 text-[11px]'
-                          } ${
+                          className={`min-w-[23px] rounded border px-1 py-0.5 text-[9.5px] font-semibold transition-colors whitespace-nowrap shrink-0 sm:min-w-[28px] sm:px-1.5 sm:text-[10.5px] ${
                             out
                               ? 'cursor-not-allowed border-[#E5E9F0] bg-[#F1F5F9] text-[#94A3B8] line-through'
                               : 'border-[#D5DCE6] bg-white text-[#141D2B] hover:border-[#F98636] hover:bg-[#FFF4EC] hover:text-[#E26E1F]'
@@ -1104,14 +1107,14 @@ export default function App() {
                     })}
                   </div>
 
-                  {/* Aligned Price & Dual Animated Actions: Add to Cart + Buy Now */}
-                  <div className={`mt-auto border-t border-[#F1F4F8] ${compact ? 'pt-3 mt-3' : 'pt-4'}`}>
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="font-display text-sm font-bold text-[#141D2B] tabular-nums sm:text-base">
+                  {/* Aligned Price & Stacked Compact Actions on Mobile (matches 2-column compact reference) */}
+                  <div className="mt-auto border-t border-[#F1F4F8] pt-2 sm:pt-3">
+                    <div className="flex flex-wrap items-baseline gap-1 sm:gap-1.5">
+                      <span className="font-display text-[13px] font-bold text-[#141D2B] tabular-nums sm:text-base">
                         {formatBDT(price)}
                       </span>
                       {product.compareAtPrice && product.compareAtPrice > price && (
-                        <span className="text-[11px] text-[#7B8798] line-through tabular-nums sm:text-xs">
+                        <span className="text-[10px] text-[#7B8798] line-through tabular-nums sm:text-xs">
                           {formatBDT(product.compareAtPrice)}
                         </span>
                       )}
@@ -1122,20 +1125,16 @@ export default function App() {
                         activeColor?.sizes.find((v) => v.stock > 0) || activeColor?.sizes[0];
                       const isOut = !defaultVariant || defaultVariant.stock <= 0;
                       return (
-                        <div className="mt-2.5 grid grid-cols-2 gap-1.5 sm:mt-3 sm:gap-2">
+                        <div className="mt-2 flex flex-col gap-1.5 sm:mt-2.5 sm:grid sm:grid-cols-2 sm:gap-1.5">
                           <button
                             type="button"
                             disabled={isOut}
                             onClick={() =>
                               defaultVariant && addToCart(product, defaultVariant, 1)
                             }
-                            className={`pm-btn-shine inline-flex items-center justify-center rounded-lg bg-[#141D2B] font-semibold text-white hover:bg-[#233047] disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap shrink-0 ${
-                              compact
-                                ? 'h-8 gap-1 px-1.5 text-[10px] sm:h-9 sm:gap-1.5 sm:px-2 sm:text-[11px]'
-                                : 'h-9 gap-1.5 px-2.5 text-[11px]'
-                            }`}
+                            className="pm-btn-shine inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg border border-[#141D2B] bg-white px-2 text-[10.5px] font-bold tracking-wide text-[#141D2B] transition-colors hover:bg-[#141D2B] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap sm:h-9 sm:border-transparent sm:bg-[#141D2B] sm:px-2 sm:text-[11px] sm:font-semibold sm:text-white sm:hover:bg-[#233047]"
                           >
-                            <ShoppingCart className={compact ? 'h-3 w-3 sm:h-3.5 sm:w-3.5' : 'h-3.5 w-3.5'} />
+                            <ShoppingCart className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
                             <span>Add to Cart</span>
                           </button>
                           <button
@@ -1144,13 +1143,9 @@ export default function App() {
                             onClick={() =>
                               defaultVariant && handleBuyNow(product, defaultVariant, 1)
                             }
-                            className={`pm-btn-shine inline-flex items-center justify-center rounded-lg bg-[#F98636] font-bold text-[#0E1520] hover:bg-[#E26E1F] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap shrink-0 ${
-                              compact
-                                ? 'h-8 gap-1 px-1.5 text-[10px] sm:h-9 sm:gap-1 sm:px-2 sm:text-[11px]'
-                                : 'h-9 gap-1 px-2.5 text-[11px]'
-                            }`}
+                            className="pm-btn-shine inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg bg-[#F98636] px-2 text-[10.5px] font-bold tracking-wide text-[#0E1520] hover:bg-[#E26E1F] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap sm:h-9 sm:px-2 sm:text-[11px]"
                           >
-                            <Zap className={compact ? 'h-3 w-3 sm:h-3.5 sm:w-3.5' : 'h-3.5 w-3.5'} />
+                            <Zap className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
                             <span>Buy Now</span>
                           </button>
                         </div>
@@ -1187,7 +1182,7 @@ export default function App() {
 
           if (!isShowcaseMode) {
             return (
-              <div className="mt-3.5 grid grid-cols-1 gap-4 sm:mt-5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 lg:gap-6">
+              <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:mt-5 sm:gap-4 lg:grid-cols-4 lg:gap-5">
                 {filteredProducts.map((product) => renderProductCard(product, false))}
               </div>
             );
@@ -1225,7 +1220,7 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 no-scrollbar sm:gap-4 lg:grid lg:grid-cols-4 lg:gap-5 lg:overflow-visible lg:pb-0">
+                <div className="mt-3 grid grid-cols-2 gap-2.5 sm:mt-4 sm:gap-4 lg:grid-cols-4 lg:gap-5">
                   {featuredItems.map((product) => renderProductCard(product, true))}
                 </div>
               </section>
@@ -1238,26 +1233,26 @@ export default function App() {
 
                 return (
                   <section key={cat.name} aria-label={cat.name}>
-                    <div className="flex items-end justify-between gap-3 border-b border-[#E5E9F0] pb-3">
+                    <div className="flex items-end justify-between gap-3 border-b border-[#E5E9F0] pb-2.5 sm:pb-3">
                       <div className="min-w-0">
                         <div className="text-[11px] font-medium text-[#6B778C]">
                           {cat.count} {cat.count === 1 ? 'style' : 'styles'} · {cat.totalStock} pcs
                         </div>
-                        <h3 className="truncate font-display text-xl font-bold tracking-tight text-[#141D2B] sm:text-2xl">
+                        <h3 className="truncate font-display text-lg font-bold tracking-tight text-[#141D2B] sm:text-2xl">
                           {cat.name}
                         </h3>
                       </div>
                       <button
                         type="button"
                         onClick={() => selectCategory(cat.name, 'All', true)}
-                        className="inline-flex items-center gap-1 rounded-full border border-[#D5DCE6] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#141D2B] transition-colors hover:border-[#141D2B] hover:bg-[#141D2B] hover:text-white whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-1 rounded-full border border-[#D5DCE6] bg-white px-3 py-1.5 text-xs font-semibold text-[#141D2B] transition-colors hover:border-[#141D2B] hover:bg-[#141D2B] hover:text-white whitespace-nowrap shrink-0 sm:px-3.5"
                       >
                         <span>More</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </button>
                     </div>
 
-                    <div className="mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 no-scrollbar sm:gap-4 lg:grid lg:grid-cols-4 lg:gap-5 lg:overflow-visible lg:pb-0">
+                    <div className="mt-3 grid grid-cols-2 gap-2.5 sm:mt-4 sm:gap-4 lg:grid-cols-4 lg:gap-5">
                       {rowItems.map((product) => renderProductCard(product, true))}
                     </div>
                   </section>
@@ -1486,11 +1481,13 @@ export default function App() {
         </div>
       )}
 
-      {/* Product Detail Modal */}
+      {/* Product Detail Modal (with Related Products / You May Also Like) */}
       <ProductModal
         product={activeProduct}
+        allProducts={products}
         whatsappDigits={whatsappDigits}
         onClose={() => setActiveProduct(null)}
+        onSelectProduct={(next) => setActiveProduct(next)}
         onAddToCart={addToCart}
         onBuyNow={handleBuyNow}
       />

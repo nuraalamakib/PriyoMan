@@ -83,7 +83,7 @@ export default function OffersShowcase({ offers, onSelectCategory }: OffersShowc
   return (
     <section
       aria-label="Special Offers and Flash Sales"
-      className="mx-auto max-w-7xl px-4 pt-7 sm:px-6 sm:pt-9 lg:px-8 lg:pt-10"
+      className="mx-auto max-w-7xl px-3.5 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8"
     >
       <div className="flex items-end justify-between gap-4">
         <div>

@@ -91,7 +91,7 @@ export default defineConfig(() => {
               handler: 'NetworkFirst',
               options: {
                 cacheName: 'priyoman-sheet-api',
-                networkTimeoutSeconds: 4,
+                networkTimeoutSeconds: 10,
                 expiration: {
                   maxEntries: 10,
                   maxAgeSeconds: 60 * 60 * 24 * 7,

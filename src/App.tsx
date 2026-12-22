@@ -9,7 +9,6 @@ import {
   Phone,
   Mail,
   MessageCircle,
-  RefreshCw,
   ArrowRight,
   Truck,
   ShieldCheck,
@@ -48,6 +47,7 @@ import CartDrawer from './components/CartDrawer';
 import SheetSetupModal from './components/SheetSetupModal';
 import OfflineStatusPopup from './components/OfflineStatusPopup';
 import PWAInstallButton from './components/PWAInstallButton';
+import { matchesProductSearch } from './lib/search';
 
 type SortOption = 'featured' | 'price_asc' | 'price_desc';
 
@@ -60,7 +60,6 @@ export default function App() {
   const [promoCodes, setPromoCodes] = useState<PromoCode[]>(initialData.promoCodes);
   const [remoteSettings, setRemoteSettings] = useState<StoreRemoteSettings | undefined>(initialData.settings);
   const [dataSource, setDataSource] = useState<'default' | 'sheet' | 'cache'>(initialData.source);
-  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const [bannerVisible, setBannerVisible] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -71,6 +70,8 @@ export default function App() {
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>('All');
   const [inStockOnly, setInStockOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [sortBy, setSortBy] = useState<SortOption>('featured');
   const [viewAllMode, setViewAllMode] = useState(false);
   const [cardColorSelection, setCardColorSelection] = useState<Record<string, number>>({});
@@ -123,30 +124,44 @@ export default function App() {
     }
   }, [appliedPromo]);
 
-  // Auto-sync live Google Sheet immediately on load if URL configured
+  // Auto live sync from Google Sheet on load, tab focus/visibility, and every 60s while online
   useEffect(() => {
     const url = getActiveAppsScriptUrl();
     if (!url) return;
     let active = true;
-    setIsRefreshing(true);
-    fetchStoreFromSheet(url)
-      .then((payload) => {
-        if (!active) return;
-        setInventoryRows(payload.inventoryRows);
-        setBanners(payload.banners);
-        setOffers(payload.offers || []);
-        setPromoCodes(payload.promoCodes);
-        setRemoteSettings(payload.settings);
-        setDataSource(payload.source);
-      })
-      .catch(() => {
-        // Keep cached/default data gracefully
-      })
-      .finally(() => {
-        if (active) setIsRefreshing(false);
-      });
+
+    const syncSilently = () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      fetchStoreFromSheet(url)
+        .then((payload) => {
+          if (!active) return;
+          setInventoryRows(payload.inventoryRows);
+          setBanners(payload.banners);
+          setOffers(payload.offers || []);
+          setPromoCodes(payload.promoCodes);
+          setRemoteSettings(payload.settings);
+          setDataSource(payload.source);
+        })
+        .catch(() => {
+          // Keep cached/default data gracefully
+        });
+    };
+
+    syncSilently();
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') syncSilently();
+    }, 60_000);
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') syncSilently();
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
     return () => {
       active = false;
+      window.clearInterval(interval);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
     };
   }, []);
 
@@ -267,24 +282,13 @@ export default function App() {
   );
 
   const filteredProducts = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim();
     const list = products.filter((p) => {
-      if (selectedCategory !== 'All' && p.category !== selectedCategory) return false;
-      if (selectedSubcategory !== 'All' && p.subcategory !== selectedSubcategory) return false;
+      if (!q && selectedCategory !== 'All' && p.category !== selectedCategory) return false;
+      if (!q && selectedSubcategory !== 'All' && p.subcategory !== selectedSubcategory) return false;
       if (inStockOnly && p.totalStock <= 0) return false;
       if (!q) return true;
-      return (
-        p.name.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        p.subcategory.toLowerCase().includes(q) ||
-        p.fabric.toLowerCase().includes(q) ||
-        p.variants.some(
-          (v) =>
-            v.sku.toLowerCase().includes(q) ||
-            v.color.toLowerCase().includes(q) ||
-            v.size.toLowerCase().includes(q)
-        )
-      );
+      return matchesProductSearch(p, q);
     });
 
     if (sortBy === 'price_asc') return [...list].sort((a, b) => a.minPrice - b.minPrice);
@@ -674,8 +678,8 @@ export default function App() {
 
       {/* Kinetic Ticker Strip (auto-hides if left empty in Sheet) */}
       {marqueeItems.length > 0 && (
-        <div className="overflow-hidden border-b border-[#E2E8F0] bg-white py-2">
-          <div className="pm-marquee-track text-xs font-semibold tracking-wide text-[#334561]">
+        <div className="overflow-hidden border-b border-[#E2E8F0] bg-white py-1.5 sm:py-2">
+          <div className="pm-marquee-track text-[11px] font-semibold tracking-wide text-[#334561] sm:text-xs">
             {[...marqueeItems, ...marqueeItems, ...marqueeItems, ...marqueeItems].map((text, idx) => (
               <span key={idx} className="mx-6 inline-flex items-center gap-6 whitespace-nowrap">
                 <span>{text}</span>
@@ -686,97 +690,99 @@ export default function App() {
         </div>
       )}
 
-      {/* Section 2: Quick Category Cards (Auto-Generated from Google Sheet) */}
-      <section className="pm-reveal mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-8 lg:px-8 lg:pt-10">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <div className="text-xs font-medium text-[#526075]">Browse by Department</div>
-            <h2 className="mt-0.5 font-display text-2xl font-bold tracking-tight text-[#141D2B] sm:text-3xl">
-              Shop Categories
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={() => selectCategory('All', 'All', true)}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#E26E1F] hover:text-[#141D2B] whitespace-nowrap shrink-0"
-          >
-            View All <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        <div className="mt-3.5 grid grid-cols-2 gap-3 sm:mt-5 sm:grid-cols-4 sm:gap-4 lg:gap-5">
-          {categoryTree.map((cat) => {
-            const active = selectedCategory === cat.name;
-            return (
-              <button
-                key={cat.name}
-                type="button"
-                onClick={() => selectCategory(cat.name, 'All', true)}
-                className={`pm-neon-card group overflow-hidden rounded-xl border bg-white text-left ${
-                  active ? 'border-[#F98636] ring-2 ring-[#F98636]/25' : 'border-[#E5E9F0]'
-                }`}
-              >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-[#ECEFF3]">
-                  <GarmentVisual
-                    silhouette={cat.sampleSilhouette}
-                    colorHex={cat.sampleColorHex}
-                    imageUrl={cat.sampleImageUrl}
-                    alt={cat.name}
-                    className="transition-transform duration-300 group-hover:scale-105"
-                  />
-                </div>
-                <div className="flex items-center justify-between px-3 py-2.5">
-                  <div className="min-w-0">
-                    <div className="truncate font-display text-sm font-bold text-[#141D2B]">
-                      {cat.name}
-                    </div>
-                    <div className="text-[11px] text-[#6B778C] tabular-nums">
-                      {cat.count} styles · {cat.totalStock} pcs
-                    </div>
-                  </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[#94A3B8] transition-transform group-hover:translate-x-0.5 group-hover:text-[#F98636]" />
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Section 2.5: Animated Flash Sale / Offer Photocards (Auto-hides if none active in Sheet) */}
+      {/* Section 2: Animated Flash Sale / Offer Photocards (Auto-hides if none active in Sheet) */}
       <OffersShowcase
         offers={offers}
         onSelectCategory={(cat) => selectCategory(cat || 'All', 'All', true)}
       />
 
-      {/* Section 3: Main Product Catalog with Live Per-Size & Per-Color Stock */}
-      <main id="shop" className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <div>
-            <div className="text-xs font-medium text-[#526075]">
-              Catalog · {dataSource === 'sheet' ? 'Live Stock' : `${products.length} curated styles`}
-            </div>
-            <h2 className="mt-1 font-display text-3xl font-bold tracking-tight text-[#141D2B] sm:text-4xl">
-              {selectedCategory === 'All' ? 'Featured Collection' : selectedCategory}
-            </h2>
-          </div>
+      {/* Section 3: Main Product Catalog — Starts directly at Featured Collection */}
+      <main id="shop" className="mx-auto max-w-7xl px-3.5 pt-3 pb-6 sm:px-6 sm:pt-5 sm:pb-8 lg:px-8 lg:pt-6 lg:pb-10">
+        <div className="flex flex-col justify-between gap-2 sm:gap-3 md:flex-row md:items-end">
+          <h2 className="font-display text-[22px] leading-tight font-bold tracking-tight text-[#141D2B] sm:text-3xl lg:text-4xl">
+            {searchQuery.trim()
+              ? 'Search Results'
+              : selectedCategory === 'All'
+                ? 'Featured Collection'
+                : selectedCategory}
+          </h2>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative flex-1 sm:w-64 sm:flex-none">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#6B778C]" />
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            {/* Animated Expandable Search Icon -> Bar (Bangla, English, Size, Color, SKU, Price) */}
+            <div
+              className={`relative flex h-8 items-center overflow-hidden rounded-lg border bg-white transition-all duration-300 ease-out sm:h-9 ${
+                searchOpen || searchQuery
+                  ? 'w-full border-[#F98636] shadow-[0_0_0_3px_rgba(249,134,54,0.16)] sm:w-64'
+                  : 'w-8 border-[#D5DCE6] hover:border-[#F98636] hover:shadow-[0_0_12px_rgba(249,134,54,0.25)] sm:w-9'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  playSelectSound();
+                  setSearchOpen(true);
+                  window.setTimeout(() => searchInputRef.current?.focus(), 60);
+                }}
+                aria-label="Open search"
+                title="Search products (Bangla / English / Size)"
+                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center transition-colors sm:h-9 sm:w-9 ${
+                  searchOpen || searchQuery
+                    ? 'text-[#E26E1F]'
+                    : 'text-[#141D2B] hover:text-[#E26E1F]'
+                }`}
+              >
+                <Search className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              </button>
+
               <input
-                type="search"
+                ref={searchInputRef}
+                type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search item, color, size, SKU..."
-                aria-label="Search products"
-                className="h-10 w-full rounded-lg border border-[#D5DCE6] bg-white pr-3 pl-9 text-sm text-[#141D2B] focus:border-[#141D2B] focus:outline-none"
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    if (searchQuery) {
+                      setSearchQuery('');
+                    } else {
+                      setSearchOpen(false);
+                      searchInputRef.current?.blur();
+                    }
+                  }
+                }}
+                placeholder="Search (হুডি, polo, কালো, L, 690…)"
+                aria-label="Search products in Bangla, English, color, size, or SKU"
+                tabIndex={searchOpen || searchQuery ? 0 : -1}
+                className={`h-full min-w-0 flex-1 bg-transparent pr-1 text-xs text-[#141D2B] placeholder:text-[#8A95A5] focus:outline-none transition-opacity duration-200 sm:text-[13px] ${
+                  searchOpen || searchQuery ? 'opacity-100' : 'pointer-events-none opacity-0'
+                }`}
               />
+
+              {(searchOpen || searchQuery) && (
+                <div className="flex shrink-0 items-center gap-1 pr-1.5">
+                  {searchQuery.trim() && (
+                    <span className="rounded bg-[#FFF2E6] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#E26E1F] tabular-nums">
+                      {filteredProducts.length}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSearchOpen(false);
+                    }}
+                    aria-label="Close search"
+                    className="inline-flex h-5 w-5 items-center justify-center rounded-full text-[#64748B] transition-colors hover:bg-[#F1F5F9] hover:text-[#141D2B]"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              )}
             </div>
 
             <button
               type="button"
               onClick={() => setInStockOnly((v) => !v)}
-              className={`h-10 rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`h-8 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 sm:h-9 sm:px-3 sm:text-xs ${
                 inStockOnly
                   ? 'border-[#141D2B] bg-[#141D2B] text-white'
                   : 'border-[#D5DCE6] bg-white text-[#334561] hover:border-[#141D2B]'
@@ -789,38 +795,116 @@ export default function App() {
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
               aria-label="Sort products"
-              className="h-10 rounded-lg border border-[#D5DCE6] bg-white px-3 text-xs font-semibold text-[#141D2B] focus:border-[#141D2B] focus:outline-none"
+              className="h-8 rounded-lg border border-[#D5DCE6] bg-white px-2 text-[11px] font-semibold text-[#141D2B] focus:border-[#141D2B] focus:outline-none sm:h-9 sm:px-3 sm:text-xs"
             >
               <option value="featured">Featured</option>
               <option value="price_asc">Price: Low to High</option>
               <option value="price_desc">Price: High to Low</option>
             </select>
-
-            {getActiveAppsScriptUrl() && (
-              <button
-                type="button"
-                disabled={isRefreshing}
-                onClick={() =>
-                  handleSyncFromUrl(getActiveAppsScriptUrl()).catch(() =>
-                    showToast('Could not refresh stock — try again', 'error')
-                  )
-                }
-                title="Refresh latest stock"
-                aria-label="Refresh latest stock"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#D5DCE6] bg-white text-[#141D2B] hover:border-[#141D2B]"
-              >
-                <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
-              </button>
-            )}
           </div>
         </div>
 
-        {/* Category Filter Tabs */}
-        <div className="mt-7 flex items-center gap-2 overflow-x-auto pb-2 no-scrollbar">
+        {/* Animated Quick-Search Suggestions (Bangla, English, Size, Color) */}
+        {(searchOpen || searchQuery) && (
+          <div className="pm-toast-in mt-2.5 flex flex-wrap items-center gap-1.5">
+            <span className="mr-0.5 text-[11px] font-medium text-[#6B778C]">Quick:</span>
+            {['হুডি', 'টি-শার্ট', 'Polo', 'নীল', 'কালো', 'M', 'L', 'XL'].map((chip) => {
+              const activeChip = searchQuery.trim().toLowerCase() === chip.toLowerCase();
+              return (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => {
+                    playSelectSound();
+                    setSearchQuery(activeChip ? '' : chip);
+                    searchInputRef.current?.focus();
+                  }}
+                  className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold transition-all whitespace-nowrap ${
+                    activeChip
+                      ? 'border-[#F98636] bg-[#F98636] text-[#0E1520]'
+                      : 'border-[#DCE2EB] bg-white text-[#334561] hover:border-[#F98636] hover:text-[#E26E1F]'
+                  }`}
+                >
+                  {chip}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Compact Mobile Dropdowns (scales cleanly as more collections/products are added) */}
+        <div
+          className={`mt-2.5 grid gap-1.5 sm:hidden ${
+            activeCategoryNode && activeCategoryNode.subcategories.length > 0
+              ? 'grid-cols-2'
+              : 'grid-cols-1'
+          }`}
+        >
+          <div className="relative">
+            <select
+              value={selectedCategory}
+              onChange={(e) => {
+                playSelectSound();
+                selectCategory(e.target.value, 'All');
+              }}
+              aria-label="Filter by collection"
+              className={`h-8 w-full appearance-none truncate rounded-lg border pr-7 pl-2.5 text-[11px] font-semibold transition-colors focus:outline-none ${
+                selectedCategory !== 'All'
+                  ? 'border-[#141D2B] bg-[#141D2B] text-white'
+                  : 'border-[#DCE2EB] bg-white text-[#141D2B] focus:border-[#F98636]'
+              }`}
+            >
+              <option value="All" className="bg-white text-[#141D2B]">
+                All Collections ({products.length})
+              </option>
+              {categoryTree.map((cat) => (
+                <option key={cat.name} value={cat.name} className="bg-white text-[#141D2B]">
+                  {cat.name} ({cat.count})
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className={`pointer-events-none absolute top-1/2 right-2 h-3.5 w-3.5 -translate-y-1/2 ${
+                selectedCategory !== 'All' ? 'text-white/85' : 'text-[#64748B]'
+              }`}
+            />
+          </div>
+
+          {activeCategoryNode && activeCategoryNode.subcategories.length > 0 && (
+            <div className="relative">
+              <select
+                value={selectedSubcategory}
+                onChange={(e) => {
+                  playSelectSound();
+                  setSelectedSubcategory(e.target.value);
+                }}
+                aria-label="Filter by subcategory"
+                className={`h-8 w-full appearance-none truncate rounded-lg border pr-7 pl-2.5 text-[11px] font-semibold transition-colors focus:outline-none ${
+                  selectedSubcategory !== 'All'
+                    ? 'border-[#F98636] bg-[#FFF4EC] text-[#141D2B]'
+                    : 'border-[#DCE2EB] bg-white text-[#334561] focus:border-[#F98636]'
+                }`}
+              >
+                <option value="All" className="bg-white text-[#141D2B]">
+                  All {activeCategoryNode.name}
+                </option>
+                {activeCategoryNode.subcategories.map((sub) => (
+                  <option key={sub.name} value={sub.name} className="bg-white text-[#141D2B]">
+                    {sub.name} ({sub.count})
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="pointer-events-none absolute top-1/2 right-2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]" />
+            </div>
+          )}
+        </div>
+
+        {/* Desktop/Tablet Compact Category Filter Tabs */}
+        <div className="mt-3 hidden flex-wrap items-center gap-1.5 sm:flex sm:gap-2">
           <button
             type="button"
             onClick={() => selectCategory('All', 'All')}
-            className={`h-10 rounded-lg px-4 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`h-8 rounded-lg px-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               selectedCategory === 'All'
                 ? 'bg-[#141D2B] text-white'
                 : 'border border-[#DCE2EB] bg-white text-[#334561] hover:border-[#141D2B] hover:text-[#141D2B]'
@@ -833,7 +917,7 @@ export default function App() {
               key={cat.name}
               type="button"
               onClick={() => selectCategory(cat.name, 'All')}
-              className={`h-10 rounded-lg px-4 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`h-8 rounded-lg px-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 selectedCategory === cat.name
                   ? 'bg-[#141D2B] text-white'
                   : 'border border-[#DCE2EB] bg-white text-[#334561] hover:border-[#141D2B] hover:text-[#141D2B]'
@@ -844,13 +928,13 @@ export default function App() {
           ))}
         </div>
 
-        {/* Auto-Generated Subcategory Sub-menu */}
+        {/* Desktop/Tablet Auto-Generated Subcategory Sub-menu */}
         {activeCategoryNode && activeCategoryNode.subcategories.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-1.5 rounded-xl bg-[#ECEFF4] p-1.5">
+          <div className="mt-2.5 hidden flex-wrap items-center gap-1.5 rounded-xl bg-[#ECEFF4] p-1 sm:flex">
             <button
               type="button"
               onClick={() => setSelectedSubcategory('All')}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+              className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                 selectedSubcategory === 'All'
                   ? 'bg-white text-[#141D2B] shadow-sm'
                   : 'text-[#526075] hover:text-[#141D2B]'
@@ -863,13 +947,13 @@ export default function App() {
                 key={sub.name}
                 type="button"
                 onClick={() => setSelectedSubcategory(sub.name)}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   selectedSubcategory === sub.name
                     ? 'bg-white text-[#141D2B] shadow-sm'
                     : 'text-[#526075] hover:text-[#141D2B]'
                 }`}
               >
-                {sub.name}
+                {sub.name} ({sub.count})
               </button>
             ))}
           </div>
@@ -1103,7 +1187,7 @@ export default function App() {
 
           if (!isShowcaseMode) {
             return (
-              <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 lg:gap-6">
+              <div className="mt-3.5 grid grid-cols-1 gap-4 sm:mt-5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 lg:gap-6">
                 {filteredProducts.map((product) => renderProductCard(product, false))}
               </div>
             );
@@ -1115,10 +1199,10 @@ export default function App() {
           })();
 
           return (
-            <div className="mt-5 space-y-7 sm:space-y-9">
+            <div className="mt-3.5 space-y-6 sm:mt-5 sm:space-y-9">
               {/* Row 1: Featured Items on Top */}
               <section aria-label="Featured Items">
-                <div className="flex items-end justify-between gap-3 border-b border-[#E5E9F0] pb-3">
+                <div className="flex items-end justify-between gap-3 border-b border-[#E5E9F0] pb-2.5 sm:pb-3">
                   <div>
                     <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#E26E1F]">
                       <span className="pm-neon-dot h-1.5 w-1.5 rounded-full bg-[#F98636]" aria-hidden="true" />

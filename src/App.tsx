@@ -76,6 +76,7 @@ export default function App() {
   const [viewAllMode, setViewAllMode] = useState(false);
 
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
+  const savedScrollYRef = useRef<number>(0);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartInitialStep, setCartInitialStep] = useState<'bag' | 'checkout'>('bag');
   const [bagBump, setBagBump] = useState(false);
@@ -240,6 +241,53 @@ export default function App() {
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
+  // Support phone/browser Back button when viewing an inline product page
+  useEffect(() => {
+    const onPopState = () => {
+      setActiveProduct((prev) => {
+        if (!prev) return null;
+        window.setTimeout(() => {
+          window.scrollTo({ top: savedScrollYRef.current, behavior: 'auto' });
+        }, 0);
+        return null;
+      });
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const openProductPage = useCallback((product: Product) => {
+    setActiveProduct((current) => {
+      if (!current) {
+        savedScrollYRef.current = window.scrollY;
+        try {
+          window.history.pushState({ pmProductId: product.id }, '');
+        } catch {
+          // ignore
+        }
+      }
+      return product;
+    });
+    window.setTimeout(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 0);
+  }, []);
+
+  const closeProductPage = useCallback((scrollTarget?: 'restore' | 'top' | string) => {
+    setActiveProduct(null);
+    if (scrollTarget === 'top') {
+      window.setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 0);
+    } else if (scrollTarget && scrollTarget !== 'restore') {
+      window.setTimeout(() => {
+        document.getElementById(scrollTarget)?.scrollIntoView({ behavior: 'smooth' });
+      }, 40);
+    } else {
+      window.setTimeout(() => {
+        window.scrollTo({ top: savedScrollYRef.current, behavior: 'auto' });
+      }, 0);
+    }
+  }, []);
+
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
     const id = Date.now() + Math.random();
     setToast({ id, message, type });
@@ -398,13 +446,17 @@ export default function App() {
   };
 
   const selectCategory = (cat: string, sub = 'All', scrollToShop = false) => {
+    const wasProductOpen = Boolean(activeProduct);
+    setActiveProduct(null);
     setSelectedCategory(cat);
     setSelectedSubcategory(sub);
     setViewAllMode(false);
     setCatDropdownOpen(false);
     setMobileMenuOpen(false);
     if (scrollToShop) {
-      document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' });
+      window.setTimeout(() => {
+        document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' });
+      }, wasProductOpen ? 60 : 0);
     }
   };
 
@@ -510,6 +562,12 @@ export default function App() {
           {/* Zone 1: Balanced Logo & Highlighted Wordmark */}
           <a
             href="#top"
+            onClick={(e) => {
+              if (activeProduct) {
+                e.preventDefault();
+                closeProductPage('top');
+              }
+            }}
             className="group flex items-center gap-2 font-display text-[20px] font-extrabold leading-none tracking-[-0.02em] text-[#141D2B] whitespace-nowrap shrink-0 sm:gap-2.5 sm:text-[23px]"
           >
             <img
@@ -531,6 +589,12 @@ export default function App() {
           <nav className="hidden items-center gap-7 text-sm font-medium text-[#465468] md:flex">
             <a
               href="#shop"
+              onClick={(e) => {
+                if (activeProduct) {
+                  e.preventDefault();
+                  closeProductPage('shop');
+                }
+              }}
               className="pm-nav-link transition-colors hover:text-[#141D2B] whitespace-nowrap shrink-0"
             >
               Shop
@@ -590,6 +654,12 @@ export default function App() {
 
             <a
               href="#contact"
+              onClick={(e) => {
+                if (activeProduct) {
+                  e.preventDefault();
+                  closeProductPage('contact');
+                }
+              }}
               className="pm-nav-link transition-colors hover:text-[#141D2B] whitespace-nowrap shrink-0"
             >
               Contact
@@ -634,7 +704,19 @@ export default function App() {
         {mobileMenuOpen && (
           <div className="border-t border-[#E5E9F0] bg-white px-4 py-4 md:hidden">
             <div className="flex flex-col gap-3 text-sm font-medium text-[#141D2B]">
-              <a href="#shop" onClick={() => setMobileMenuOpen(false)} className="py-1">Shop All</a>
+              <a
+                href="#shop"
+                onClick={(e) => {
+                  setMobileMenuOpen(false);
+                  if (activeProduct) {
+                    e.preventDefault();
+                    closeProductPage('shop');
+                  }
+                }}
+                className="py-1"
+              >
+                Shop All
+              </a>
               <div className="space-y-2 border-y border-[#EEF1F5] py-3">
                 <div className="text-xs font-semibold text-[#526075]">Categories</div>
                 {categoryTree.map((cat) => (
@@ -662,18 +744,43 @@ export default function App() {
                   </div>
                 ))}
               </div>
-              <a href="#contact" onClick={() => setMobileMenuOpen(false)} className="py-1">Contact</a>
+              <a
+                href="#contact"
+                onClick={(e) => {
+                  setMobileMenuOpen(false);
+                  if (activeProduct) {
+                    e.preventDefault();
+                    closeProductPage('contact');
+                  }
+                }}
+                className="py-1"
+              >
+                Contact
+              </a>
               <PWAInstallButton variant="menu" />
             </div>
           </div>
         )}
       </header>
 
-      {/* Section 1: Superfast Google-Sheet-Driven Hero Banner Slider */}
-      <HeroBannerSlider
-        banners={banners}
-        onSelectCategory={(cat) => selectCategory(cat || 'All', 'All', true)}
-      />
+      {activeProduct ? (
+        /* Full-Page Product Detail View (integrated seamlessly as part of the website) */
+        <ProductModal
+          product={activeProduct}
+          allProducts={products}
+          whatsappDigits={whatsappDigits}
+          onClose={() => closeProductPage('restore')}
+          onSelectProduct={openProductPage}
+          onAddToCart={addToCart}
+          onBuyNow={handleBuyNow}
+        />
+      ) : (
+        <>
+          {/* Section 1: Superfast Google-Sheet-Driven Hero Banner Slider */}
+          <HeroBannerSlider
+            banners={banners}
+            onSelectCategory={(cat) => selectCategory(cat || 'All', 'All', true)}
+          />
 
       {/* Kinetic Ticker Strip (auto-hides if left empty in Sheet) */}
       {marqueeItems.length > 0 && (
@@ -987,10 +1094,10 @@ export default function App() {
                 key={product.id}
                 className="pm-neon-card flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#E5E9F0] bg-white"
               >
-                {/* Uniform 4:5 Apparel Aspect Stage (tap to view colors, sizes, stock & details) */}
+                {/* Uniform 4:5 Apparel Aspect Stage (opens full product detail page) */}
                 <button
                   type="button"
-                  onClick={() => setActiveProduct(product)}
+                  onClick={() => openProductPage(product)}
                   className="group relative aspect-[4/5] w-full overflow-hidden bg-[#ECEFF3] text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F98636]"
                 >
                   <GarmentVisual
@@ -1029,7 +1136,7 @@ export default function App() {
 
                   <button
                     type="button"
-                    onClick={() => setActiveProduct(product)}
+                    onClick={() => openProductPage(product)}
                     className="mt-0.5 line-clamp-2 min-h-[2.45em] text-left font-display text-[12.5px] leading-snug font-semibold text-[#141D2B] transition-colors hover:text-[#E26E1F] sm:mt-1 sm:line-clamp-1 sm:min-h-0 sm:text-[14.5px] lg:text-[15.5px]"
                   >
                     {product.name}
@@ -1310,6 +1417,8 @@ export default function App() {
           </div>
         </div>
       </section>
+        </>
+      )}
 
       {/* Sheet-Editable Compact Footer with Social Links & Centered Copyright */}
       <footer className="border-t border-[#E5E9F0] bg-[#0E1520] text-[#CBD5E1]">
@@ -1401,17 +1510,6 @@ export default function App() {
           />
         </div>
       )}
-
-      {/* Product Detail Modal (with Related Products / You May Also Like) */}
-      <ProductModal
-        product={activeProduct}
-        allProducts={products}
-        whatsappDigits={whatsappDigits}
-        onClose={() => setActiveProduct(null)}
-        onSelectProduct={(next) => setActiveProduct(next)}
-        onAddToCart={addToCart}
-        onBuyNow={handleBuyNow}
-      />
 
       {/* Slide-over Cart & Checkout Drawer */}
       <CartDrawer

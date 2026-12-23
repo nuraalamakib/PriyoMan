@@ -380,7 +380,9 @@ export function groupInventoryIntoProducts(rows: InventoryRow[]): Product[] {
   const groups = new Map<string, InventoryRow[]>();
   for (const row of rows) {
     if (!row.active) continue;
-    const key = `${row.productName.toLowerCase()}__${row.category.toLowerCase()}`;
+    // Include subcategory so e.g. "T-Shirt" (Regular Polo) and "T-Shirt" (Half Sleeve)
+    // remain separate products with clean, non-duplicated colors & size buttons!
+    const key = `${row.productName.toLowerCase()}__${row.category.toLowerCase()}__${row.subcategory.toLowerCase()}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(row);
   }
@@ -388,18 +390,16 @@ export function groupInventoryIntoProducts(rows: InventoryRow[]): Product[] {
   const products: Product[] = [];
   for (const [, list] of groups.entries()) {
     const first = list[0];
-    const colorMap = new Map<string, ProductVariant[]>();
-    const colorMeta = new Map<string, { hex: string; imageUrl?: string }>();
+    const colorMap = new Map<string, Map<string, ProductVariant>>();
+    const colorMeta = new Map<string, { displayName: string; hex: string; imageUrl?: string }>();
     const uniqueSizes = new Set<string>();
 
     let minPrice = first.sellPrice;
     let maxPrice = first.sellPrice;
     let compareAtPrice = first.comparePrice;
-    let totalStock = 0;
 
     for (const r of list) {
       uniqueSizes.add(r.size);
-      totalStock += r.stock;
       if (r.sellPrice < minPrice) minPrice = r.sellPrice;
       if (r.sellPrice > maxPrice) maxPrice = r.sellPrice;
       if (r.comparePrice && (!compareAtPrice || r.comparePrice > compareAtPrice)) {
@@ -408,35 +408,47 @@ export function groupInventoryIntoProducts(rows: InventoryRow[]): Product[] {
 
       const cKey = r.color.toLowerCase();
       if (!colorMap.has(cKey)) {
-        colorMap.set(cKey, []);
-        colorMeta.set(cKey, { hex: r.colorHex, imageUrl: r.imageUrl });
+        colorMap.set(cKey, new Map<string, ProductVariant>());
+        colorMeta.set(cKey, { displayName: r.color, hex: r.colorHex, imageUrl: r.imageUrl });
       } else if (!colorMeta.get(cKey)?.imageUrl && r.imageUrl) {
-        colorMeta.set(cKey, { hex: r.colorHex, imageUrl: r.imageUrl });
+        colorMeta.set(cKey, { displayName: colorMeta.get(cKey)!.displayName, hex: r.colorHex, imageUrl: r.imageUrl });
       }
 
-      colorMap.get(cKey)!.push({
-        sku: r.sku,
-        color: r.color,
-        colorHex: r.colorHex,
-        size: r.size,
-        stock: r.stock,
-        buyCost: r.buyCost,
-        sellPrice: r.sellPrice,
-        comparePrice: r.comparePrice,
-        imageUrl: r.imageUrl,
-      });
+      // Deduplicate by size within each color so duplicate size buttons never appear
+      const sKey = r.size.trim().toUpperCase();
+      const sizeBucket = colorMap.get(cKey)!;
+      const existing = sizeBucket.get(sKey);
+      if (existing) {
+        sizeBucket.set(sKey, {
+          ...existing,
+          stock: existing.stock + r.stock,
+          imageUrl: existing.imageUrl || r.imageUrl,
+        });
+      } else {
+        sizeBucket.set(sKey, {
+          sku: r.sku,
+          color: r.color,
+          colorHex: r.colorHex,
+          size: r.size,
+          stock: r.stock,
+          buyCost: r.buyCost,
+          sellPrice: r.sellPrice,
+          comparePrice: r.comparePrice,
+          imageUrl: r.imageUrl,
+        });
+      }
     }
 
-    const colors: ProductColorOption[] = Array.from(colorMap.entries()).map(([, variants]) => {
-      const sorted = [...variants].sort((a, b) => {
+    const colors: ProductColorOption[] = Array.from(colorMap.entries()).map(([cKey, sizeBucket]) => {
+      const sorted = Array.from(sizeBucket.values()).sort((a, b) => {
         const ia = SIZE_ORDER.indexOf(a.size.toUpperCase());
         const ib = SIZE_ORDER.indexOf(b.size.toUpperCase());
         if (ia !== -1 && ib !== -1) return ia - ib;
         return a.size.localeCompare(b.size);
       });
-      const meta = colorMeta.get(variants[0].color.toLowerCase())!;
+      const meta = colorMeta.get(cKey)!;
       return {
-        color: variants[0].color,
+        color: meta.displayName,
         colorHex: meta.hex,
         imageUrl: meta.imageUrl,
         totalStock: sorted.reduce((sum, v) => sum + v.stock, 0),
@@ -444,8 +456,11 @@ export function groupInventoryIntoProducts(rows: InventoryRow[]): Product[] {
       };
     });
 
+    const dedupedVariants = colors.flatMap((c) => c.sizes);
+    const totalStock = colors.reduce((sum, c) => sum + c.totalStock, 0);
+
     products.push({
-      id: slugifyId(`${first.productName}-${first.category}`),
+      id: slugifyId(`${first.productName}-${first.category}-${first.subcategory}`),
       name: first.productName,
       category: first.category,
       subcategory: first.subcategory,
@@ -455,17 +470,7 @@ export function groupInventoryIntoProducts(rows: InventoryRow[]): Product[] {
       totalStock,
       sizes: sortSizes(Array.from(uniqueSizes)),
       colors,
-      variants: list.map((r) => ({
-        sku: r.sku,
-        color: r.color,
-        colorHex: r.colorHex,
-        size: r.size,
-        stock: r.stock,
-        buyCost: r.buyCost,
-        sellPrice: r.sellPrice,
-        comparePrice: r.comparePrice,
-        imageUrl: r.imageUrl,
-      })),
+      variants: dedupedVariants,
       featured: list.some((r) => r.featured),
       badge: list.find((r) => r.badge)?.badge,
       fabric: first.fabric,

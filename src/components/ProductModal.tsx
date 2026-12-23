@@ -194,17 +194,6 @@ export default function ProductModal({
                 )}
               </div>
             )}
-
-            {/* Bottom-left active color indicator */}
-            {activeColorObj?.color && (
-              <div className="pointer-events-none absolute bottom-3 left-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/92 px-2.5 py-1 text-[10.5px] font-semibold text-[#141D2B] shadow-xs backdrop-blur-xs">
-                <span
-                  className="h-2.5 w-2.5 rounded-full border border-black/15"
-                  style={{ backgroundColor: activeColorObj.colorHex }}
-                />
-                <span>{activeColorObj.color}</span>
-              </div>
-            )}
           </div>
 
           {/* Product Details Column */}

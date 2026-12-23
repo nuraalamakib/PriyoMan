@@ -967,30 +967,74 @@ export async function submitOrderToSheet(
   return { sent: true, message: 'Order saved & stock deducted in Google Sheet.' };
 }
 
-export function buildWhatsAppOrderUrl(order: OrderSubmission, overrideDigits?: string): string {
-  const digits = (overrideDigits || STORE_CONFIG.whatsappDigits).replace(/\D/g, '');
+export function buildWhatsAppOrderText(order: OrderSubmission, brandName?: string): string {
+  const storeName = brandName || STORE_CONFIG.brandName;
+  const dt = (() => {
+    if (order.orderDate && order.orderTime) {
+      return { orderDate: order.orderDate, orderTime: order.orderTime };
+    }
+    const d = order.createdAt ? new Date(order.createdAt) : new Date();
+    const safe = Number.isNaN(d.getTime()) ? new Date() : d;
+    try {
+      return {
+        orderDate: new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Dhaka',
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        }).format(safe),
+        orderTime: new Intl.DateTimeFormat('en-US', {
+          timeZone: 'Asia/Dhaka',
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true,
+        }).format(safe),
+      };
+    } catch {
+      return { orderDate: order.orderDate || '', orderTime: order.orderTime || '' };
+    }
+  })();
+
   const lines = [
-    `*New Order — ${STORE_CONFIG.brandName}*`,
-    `Order ID: ${order.orderId}`,
-    `Customer: ${order.customerName}`,
+    `*NEW ORDER — ${storeName}*`,
+    `Order ID: *${order.orderId}*`,
+    dt.orderDate ? `Date: ${dt.orderDate}` : null,
+    dt.orderTime ? `Time: ${dt.orderTime}` : null,
+    `──────────────────`,
+    `*Customer Details*`,
+    `Name: ${order.customerName}`,
     `Phone: ${order.phone}`,
+    `Delivery Area: ${order.deliveryZone === 'inside_bhairab' ? 'Inside Bhairab' : 'Outside Bhairab'}`,
     `Address: ${order.address}, ${order.city}`,
     `Payment: ${order.paymentMethod}${order.trxId ? ` (TrxID: ${order.trxId})` : ''}`,
-    ``,
-    `*Items:*`,
+    `──────────────────`,
+    `*Order Items*`,
     ...order.items.map(
       (item, i) =>
-        `${i + 1}. ${item.name} [${item.sku}] (${item.size}, ${item.color}) x${item.quantity} = ৳${item.price * item.quantity}`
+        `${i + 1}. ${item.name}${item.sku ? ` [${item.sku}]` : ''}\n   Size: ${item.size} | Color: ${item.color} | Qty: ${item.quantity} — ৳${item.price * item.quantity}`
     ),
-    ``,
+    `──────────────────`,
     `Subtotal: ৳${order.subtotal}`,
-    order.discount > 0 ? `Discount: -৳${order.discount}` : null,
-    `Delivery (${order.deliveryZone === 'inside_bhairab' ? 'Inside Bhairab' : 'Outside Bhairab'}): ${order.deliveryFee === 0 ? 'Free' : `৳${order.deliveryFee}`}`,
+    order.discount > 0
+      ? `Discount${order.promoCode ? ` (${order.promoCode})` : ''}: -৳${order.discount}`
+      : null,
+    `Delivery Charge: ${order.deliveryFee === 0 ? 'Free' : `৳${order.deliveryFee}`}`,
     `*Total Payable: ৳${order.total}*`,
-    order.note ? `Note: ${order.note}` : null,
-  ].filter(Boolean);
+    order.note ? `\nNote: ${order.note}` : null,
+    ``,
+    `Thank you for ordering from ${storeName}!`,
+  ].filter((line): line is string => line !== null);
 
-  return `https://wa.me/${digits}?text=${encodeURIComponent(lines.join('\n'))}`;
+  return lines.join('\n');
+}
+
+export function buildWhatsAppOrderUrl(
+  order: OrderSubmission,
+  overrideDigits?: string,
+  brandName?: string
+): string {
+  const digits = (overrideDigits || STORE_CONFIG.whatsappDigits).replace(/\D/g, '');
+  return `https://wa.me/${digits}?text=${encodeURIComponent(buildWhatsAppOrderText(order, brandName))}`;
 }
 
 export function formatBDT(amount: number): string {
@@ -1338,8 +1382,16 @@ function doPost(e) {
       var profit = revenue - totalCost;
       var paymentStatus = (o.trxId && String(o.trxId).trim()) ? 'Pending Verify' : 'Unpaid';
 
+      var now = new Date();
+      var orderDate = (o.orderDate && String(o.orderDate).trim())
+        ? String(o.orderDate).trim()
+        : Utilities.formatDate(now, 'Asia/Dhaka', 'dd MMM yyyy');
+      var orderTime = (o.orderTime && String(o.orderTime).trim())
+        ? String(o.orderTime).trim()
+        : Utilities.formatDate(now, 'Asia/Dhaka', 'hh:mm a');
+
       var newRow = [
-        new Date(),
+        now,
         o.orderId || '',
         'Pending',
         o.customerName || '',
@@ -1358,7 +1410,9 @@ function doPost(e) {
         totalCost,
         profit,
         o.note || '',
-        paymentStatus
+        paymentStatus,
+        "'" + orderDate,
+        "'" + orderTime
       ];
 
       // ALWAYS place newest order at the TOP (Row 2)!
@@ -1494,6 +1548,14 @@ function ensureOrdersPaymentCol_(sheet) {
     sheet.getRange(1, 20).setValue('PaymentStatus (পেমেন্ট অবস্থা)')
       .setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
   }
+  if (sheet.getLastColumn() < 21 || !String(sheet.getRange(1, 21).getValue() || '').trim()) {
+    sheet.getRange(1, 21).setValue('OrderDate (অর্ডার তারিখ)')
+      .setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
+  }
+  if (sheet.getLastColumn() < 22 || !String(sheet.getRange(1, 22).getValue() || '').trim()) {
+    sheet.getRange(1, 22).setValue('OrderTime (সময় - ১২ ঘণ্টা)')
+      .setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
+  }
 }
 
 function ensurePromoTargetSkuCol_(sheet) {
@@ -1512,9 +1574,9 @@ function createOrdersSheet_(ss) {
     'PaymentMethod (পেমেন্ট)','TrxID (ট্রানজেকশন আইডি)','Items (পণ্য তালিকা)',
     'Subtotal (মোট দাম)','PromoCode (কোড)','Discount (ছাড়)','DeliveryFee (ডেলিভারি চার্জ)',
     'TotalPayable (মোট বিল)','ProductCost (কেনা খরচ)','NetProfit (লাভ)','Note (নোট)',
-    'PaymentStatus (পেমেন্ট অবস্থা)'
+    'PaymentStatus (পেমেন্ট অবস্থা)','OrderDate (অর্ডার তারিখ)','OrderTime (সময় - ১২ ঘণ্টা)'
   ]);
-  sheet.getRange('A1:T1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
+  sheet.getRange('A1:V1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
   sheet.setFrozenRows(1);
   sheet.setRowHeight(1, 44);
   return sheet;
@@ -1524,20 +1586,20 @@ function createOrderSearchSheet_(ss) {
   var s = ss.getSheetByName('OrderSearch') || ss.insertSheet('OrderSearch', 1);
   s.clear();
   s.getRange('A1:G1').merge()
-    .setValue('PRIYOMAN — QUICK ORDER SEARCH (অর্ডার খুঁজুন — অর্ডার নং, নাম, ফোন, TrxID, ঠিকানা বা পণ্য)')
+    .setValue('PRIYOMAN — QUICK ORDER SEARCH (অর্ডার খুঁজুন — অর্ডার নং, নাম, ফোন, TrxID, তারিখ, ঠিকানা বা পণ্য)')
     .setFontWeight('bold').setFontSize(12).setBackground('#141D2B').setFontColor('#FFFFFF');
   s.getRange('A2').setValue('Search Here (এখানে লিখুন):').setFontWeight('bold').setBackground('#F6F7F9');
   s.getRange('B2').setBackground('#FFF3E6').setBorder(true, true, true, true, false, false, '#F98636', SpreadsheetApp.BorderStyle.SOLID_MEDIUM)
     .setFontWeight('bold').setFontSize(11);
   s.getRange('C2:D2').merge().setValue('Matching Rows (পাওয়া গেছে):').setFontWeight('bold').setBackground('#F6F7F9').setHorizontalAlignment('right');
   s.getRange('E2').setFormula('=IF(OR(A5="",A5="No matching order found"),0,COUNTA(A5:A))').setFontWeight('bold').setFontSize(11).setFontColor('#E26E1F');
-  s.getRange('F2:J2').merge().setValue('Tip: খালি রাখলে সর্বশেষ ৫০টি অর্ডার দেখাবে। নাম্বারের শেষের ৪ ডিজিট লিখলেও খুঁজে পাবেন।').setFontColor('#5B6472').setFontSize(10);
+  s.getRange('F2:J2').merge().setValue('Tip: খালি রাখলে সর্বশেষ ৫০টি অর্ডার দেখাবে। নাম্বারের শেষের ৪ ডিজিট বা তারিখ লিখলেও খুঁজে পাবেন।').setFontColor('#5B6472').setFontSize(10);
 
-  s.getRange('A4:T4').setFormula('=Orders!A1:T1')
+  s.getRange('A4:V4').setFormula('=Orders!A1:V1')
     .setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
   s.setRowHeight(4, 40);
 
-  var formula = '=IF(TRIM(B2)="", IFERROR(ARRAY_CONSTRAIN(Orders!A2:T,50,20),""), IFERROR(FILTER(Orders!A2:T, ' +
+  var formula = '=IF(TRIM(B2)="", IFERROR(ARRAY_CONSTRAIN(Orders!A2:V,50,22),""), IFERROR(FILTER(Orders!A2:V, ' +
     'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!B2:B))) + ' +
     'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!C2:C))) + ' +
     'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!D2:D))) + ' +
@@ -1547,7 +1609,8 @@ function createOrderSearchSheet_(ss) {
     'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!I2:I))) + ' +
     'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!J2:J))) + ' +
     'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!K2:K))) + ' +
-    'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!T2:T))) > 0), "No matching order found"))';
+    'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!T2:T))) + ' +
+    'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!U2:U))) > 0), "No matching order found"))';
   s.getRange('A5').setFormula(formula);
   s.setFrozenRows(4);
   s.setColumnWidth(1, 140);
@@ -1558,6 +1621,8 @@ function createOrderSearchSheet_(ss) {
   s.setColumnWidth(6, 200);
   s.setColumnWidth(11, 260);
   s.setColumnWidth(20, 130);
+  s.setColumnWidth(21, 125);
+  s.setColumnWidth(22, 115);
 }
 
 function createGuideSheet_(ss) {
@@ -1610,7 +1675,7 @@ function applyEasyDropdowns_() {
       .setAllowInvalid(true).build();
     orders.getRange('C2:C2000').setDataValidation(statusRule);
     orders.getRange('T2:T2000').setDataValidation(payRule);
-    orders.getRange('A1:T1').setWrap(true);
+    orders.getRange('A1:V1').setWrap(true);
     orders.setRowHeight(1, 44);
     orders.setColumnWidth(1, 138);
     orders.setColumnWidth(2, 130);
@@ -1620,6 +1685,8 @@ function applyEasyDropdowns_() {
     orders.setColumnWidth(6, 210);
     orders.setColumnWidth(11, 270);
     orders.setColumnWidth(20, 130);
+    orders.setColumnWidth(21, 125);
+    orders.setColumnWidth(22, 115);
 
     var rules = [];
     var statusRange = orders.getRange('C2:C2000');

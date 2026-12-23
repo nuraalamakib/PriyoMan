@@ -169,6 +169,8 @@ export interface OrderSubmission {
   total: number;
   estimatedProfit: number;
   createdAt: string;
+  orderDate?: string;
+  orderTime?: string;
 }
 
 export interface StoreRemoteSettings {

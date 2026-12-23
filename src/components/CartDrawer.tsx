@@ -11,15 +11,27 @@ import {
   ShoppingCart,
   Check,
   ShieldCheck,
+  Download,
+  Share2,
+  Copy,
+  Calendar,
+  Clock,
 } from 'lucide-react';
 import { CartItem, DeliveryZone, OrderSubmission, PromoCode } from '../types/store';
 import {
+  buildWhatsAppOrderText,
   buildWhatsAppOrderUrl,
   calculateTotals,
   evaluateDiscountCode,
   formatBDT,
   submitOrderToSheet,
 } from '../lib/sheets';
+import {
+  downloadOrderReceiptPDF,
+  formatOrderDateTime,
+  ReceiptBrandInfo,
+  shareOrderReceiptPDF,
+} from '../lib/receipt';
 import { STORE_CONFIG } from '../config';
 import { BANGLADESH_DIVISIONS } from '../data/bangladeshLocations';
 import { playErrorSound, playOrderSuccessSound, playSelectSound } from '../lib/sounds';
@@ -42,6 +54,7 @@ interface CartDrawerProps {
   whatsappDigits?: string;
   bkashNumber?: string;
   nagadNumber?: string;
+  brandInfo?: ReceiptBrandInfo;
 }
 
 export default function CartDrawer({
@@ -60,6 +73,7 @@ export default function CartDrawer({
   whatsappDigits,
   bkashNumber,
   nagadNumber,
+  brandInfo,
 }: CartDrawerProps) {
   const [step, setStep] = useState<'bag' | 'checkout' | 'done'>(initialStep);
   const [promoInput, setPromoInput] = useState('');
@@ -81,6 +95,8 @@ export default function CartDrawer({
   const [submitError, setSubmitError] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<OrderSubmission | null>(null);
   const [sheetSynced, setSheetSynced] = useState(false);
+  const [copiedText, setCopiedText] = useState(false);
+  const [pdfFeedback, setPdfFeedback] = useState<string>('');
 
   // Sync step whenever drawer opens (e.g., Buy Now opens straight into Checkout)
   useEffect(() => {
@@ -180,6 +196,8 @@ export default function CartDrawer({
       .filter(Boolean)
       .join(', ');
 
+    const now = new Date();
+    const { orderDate, orderTime } = formatOrderDateTime(now);
     const orderId = `PM-${String(Math.floor(100000 + Math.random() * 900000))}`;
     const estimatedProfit = Math.max(0, subtotal - discount) - totalCost;
     const order: OrderSubmission = {
@@ -200,7 +218,9 @@ export default function CartDrawer({
       deliveryFee,
       total,
       estimatedProfit,
-      createdAt: new Date().toISOString(),
+      createdAt: now.toISOString(),
+      orderDate,
+      orderTime,
     };
 
     try {
@@ -211,6 +231,8 @@ export default function CartDrawer({
     } finally {
       playOrderSuccessSound();
       setConfirmedOrder(order);
+      setCopiedText(false);
+      setPdfFeedback('');
       onOrderConfirmed(order);
       onApplyPromo(null);
       setStep('done');
@@ -279,35 +301,89 @@ export default function CartDrawer({
 
         {/* Body */}
         {step === 'done' && confirmedOrder ? (
-          <div className="flex flex-1 flex-col justify-between overflow-y-auto bg-white p-6">
+          <div className="flex flex-1 flex-col justify-between overflow-y-auto bg-white p-4 sm:p-6">
             <div>
-              <div className="relative inline-flex h-14 w-14 items-center justify-center">
-                <span
-                  aria-hidden="true"
-                  className="pm-ring-burst pointer-events-none absolute inset-0 rounded-full border-2 border-emerald-400"
-                />
-                <div className="pm-check-pop relative flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 shadow-[0_0_20px_rgba(16,185,129,0.28)]">
-                  <CheckCircle2 className="h-7 w-7" />
+              <div className="flex items-center gap-3.5">
+                <div className="relative inline-flex h-12 w-12 shrink-0 items-center justify-center sm:h-14 sm:w-14">
+                  <span
+                    aria-hidden="true"
+                    className="pm-ring-burst pointer-events-none absolute inset-0 rounded-full border-2 border-emerald-400"
+                  />
+                  <div className="pm-check-pop relative flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 shadow-[0_0_20px_rgba(16,185,129,0.28)] sm:h-14 sm:w-14">
+                    <CheckCircle2 className="h-6 w-6 sm:h-7 sm:w-7" />
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <h3 className="truncate font-display text-xl font-bold text-[#141D2B] sm:text-2xl">
+                    Thank you, {confirmedOrder.customerName}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-[#526075]">
+                    Order <span className="font-mono font-bold text-[#141D2B]">{confirmedOrder.orderId}</span>{' '}
+                    {sheetSynced ? 'saved & confirmed!' : 'confirmed!'}
+                  </p>
                 </div>
               </div>
-              <h3 className="mt-4 font-display text-2xl font-bold text-[#141D2B]">
-                Thank you, {confirmedOrder.customerName}
-              </h3>
-              <p className="mt-1.5 text-sm text-[#526075]">
-                Order <span className="font-mono font-semibold text-[#141D2B]">{confirmedOrder.orderId}</span> is confirmed.
+
+              {/* Separate Order Date & 12-Hour Time Strip */}
+              <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl border border-[#E5E9F0] bg-[#F8FAFC] p-2.5 text-xs">
+                <div className="flex items-center gap-2">
+                  <Calendar className="h-3.5 w-3.5 shrink-0 text-[#E26E1F]" />
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-medium text-[#6B778C]">Order Date</div>
+                    <div className="truncate font-mono text-[11.5px] font-bold text-[#141D2B]">
+                      {confirmedOrder.orderDate || formatOrderDateTime(confirmedOrder.createdAt).orderDate}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 border-l border-[#E5E9F0] pl-2.5">
+                  <Clock className="h-3.5 w-3.5 shrink-0 text-[#E26E1F]" />
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-medium text-[#6B778C]">Time (12h)</div>
+                    <div className="truncate font-mono text-[11.5px] font-bold text-[#141D2B]">
+                      {confirmedOrder.orderTime || formatOrderDateTime(confirmedOrder.createdAt).orderTime}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <p className="mt-2.5 text-[11.5px] leading-relaxed text-[#526075]">
                 {sheetSynced
-                  ? ' Saved to Google Sheets and stock deducted automatically.'
-                  : ' Tap below to send your order receipt on WhatsApp for fastest delivery.'}
+                  ? 'Order date, time & stock synced to Google Sheets. Send details on WhatsApp or download/share your PDF receipt below.'
+                  : 'Tap below to send your order receipt on WhatsApp or download/share the PDF receipt to any app.'}
               </p>
 
-              <div className="mt-5 rounded-xl bg-[#F6F7F9] p-4 text-xs text-[#465468] space-y-1">
+              {/* Customer & Delivery Details */}
+              <div className="mt-3 rounded-xl bg-[#F6F7F9] p-3.5 text-xs text-[#465468] space-y-1">
                 <div><strong className="text-[#141D2B]">Phone:</strong> {confirmedOrder.phone}</div>
                 <div><strong className="text-[#141D2B]">Location:</strong> {confirmedOrder.city}</div>
                 <div><strong className="text-[#141D2B]">Address:</strong> {confirmedOrder.address}</div>
                 <div><strong className="text-[#141D2B]">Payment:</strong> {confirmedOrder.paymentMethod}{confirmedOrder.trxId ? ` (${confirmedOrder.trxId})` : ''}</div>
+                {confirmedOrder.note && (
+                  <div><strong className="text-[#141D2B]">Note:</strong> {confirmedOrder.note}</div>
+                )}
               </div>
 
-              <div className="mt-5 space-y-2 border-t border-b border-[#E5E9F0] py-4 text-sm">
+              {/* Compact Ordered Items */}
+              <div className="mt-3 rounded-xl border border-[#EEF1F5] bg-white p-3">
+                <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B778C]">
+                  Ordered Items ({confirmedOrder.items.reduce((s, i) => s + i.quantity, 0)})
+                </div>
+                <div className="max-h-28 space-y-1.5 overflow-y-auto text-[11.5px]">
+                  {confirmedOrder.items.map((item) => (
+                    <div key={item.key} className="flex items-start justify-between gap-2 text-[#465468]">
+                      <span className="min-w-0 leading-snug">
+                        <strong className="text-[#141D2B]">{item.name}</strong> ({item.size}, {item.color}) × {item.quantity}
+                      </span>
+                      <span className="shrink-0 font-mono font-semibold text-[#141D2B] tabular-nums">
+                        {formatBDT(item.price * item.quantity)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Totals */}
+              <div className="mt-3 space-y-1.5 border-t border-b border-[#E5E9F0] py-3 text-xs sm:text-sm">
                 <div className="flex justify-between text-[#526075]">
                   <span>Items subtotal</span>
                   <span className="font-mono tabular-nums text-[#141D2B]">{formatBDT(confirmedOrder.subtotal)}</span>
@@ -326,30 +402,105 @@ export default function CartDrawer({
                     {confirmedOrder.deliveryFee === 0 ? 'Free' : formatBDT(confirmedOrder.deliveryFee)}
                   </span>
                 </div>
-                <div className="flex justify-between pt-2 text-base font-bold text-[#141D2B]">
+                <div className="flex justify-between pt-1.5 text-base font-bold text-[#141D2B]">
                   <span>Total payable</span>
                   <span className="font-mono tabular-nums">{formatBDT(confirmedOrder.total)}</span>
                 </div>
               </div>
+
+              {pdfFeedback && (
+                <p className="mt-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-center text-[11px] font-semibold text-emerald-800">
+                  {pdfFeedback}
+                </p>
+              )}
             </div>
 
-            <div className="mt-6 space-y-2.5">
+            <div className="mt-4 space-y-2">
+              {/* Primary: Send full formatted text to WhatsApp */}
               <a
-                href={buildWhatsAppOrderUrl(confirmedOrder, whatsappDigits)}
+                href={buildWhatsAppOrderUrl(confirmedOrder, whatsappDigits, brandInfo?.name)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="pm-btn-shine flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700"
               >
                 <MessageCircle className="h-4.5 w-4.5" />
-                Send Receipt on WhatsApp
+                Send Details on WhatsApp
               </a>
-              <button
-                type="button"
-                onClick={resetAndClose}
-                className="flex h-10 w-full items-center justify-center rounded-lg border border-[#D5DCE6] text-xs font-semibold text-[#141D2B] hover:bg-[#F6F7F9]"
-              >
-                Continue Shopping
-              </button>
+
+              {/* Secondary: Download PDF Receipt & Native Share PDF to Any App */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSelectSound();
+                    const file = downloadOrderReceiptPDF(confirmedOrder, brandInfo);
+                    setPdfFeedback(`PDF downloaded: ${file}`);
+                    window.setTimeout(() => setPdfFeedback(''), 3200);
+                  }}
+                  className="pm-btn-shine inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#141D2B] px-3 text-xs font-semibold text-white hover:bg-[#233047]"
+                >
+                  <Download className="h-3.5 w-3.5 shrink-0" />
+                  <span>PDF Receipt</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    playSelectSound();
+                    const text = buildWhatsAppOrderText(confirmedOrder, brandInfo?.name);
+                    const result = await shareOrderReceiptPDF(confirmedOrder, text, brandInfo);
+                    if (result === 'shared') {
+                      setPdfFeedback('Receipt shared!');
+                    } else if (result === 'downloaded') {
+                      setPdfFeedback('PDF downloaded — attach & share on any app!');
+                    }
+                    if (result !== 'cancelled') {
+                      window.setTimeout(() => setPdfFeedback(''), 3400);
+                    }
+                  }}
+                  className="pm-btn-shine inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#F98636] px-3 text-xs font-bold text-[#0E1520] hover:bg-[#E26E1F] hover:text-white"
+                >
+                  <Share2 className="h-3.5 w-3.5 shrink-0" />
+                  <span>Share PDF</span>
+                </button>
+              </div>
+
+              {/* Copy formatted order text + Continue Shopping */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    playSelectSound();
+                    const text = buildWhatsAppOrderText(confirmedOrder, brandInfo?.name);
+                    try {
+                      await navigator.clipboard.writeText(text);
+                      setCopiedText(true);
+                      window.setTimeout(() => setCopiedText(false), 2200);
+                    } catch {
+                      setCopiedText(false);
+                    }
+                  }}
+                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#D5DCE6] bg-white px-2 text-xs font-semibold text-[#141D2B] hover:bg-[#F6F7F9]"
+                >
+                  {copiedText ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-emerald-600" />
+                      <span className="text-emerald-700">Copied!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>Copy Text</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={resetAndClose}
+                  className="flex h-9 items-center justify-center rounded-lg border border-[#D5DCE6] text-xs font-semibold text-[#141D2B] hover:bg-[#F6F7F9]"
+                >
+                  Continue Shopping
+                </button>
+              </div>
             </div>
           </div>
         ) : step === 'checkout' ? (

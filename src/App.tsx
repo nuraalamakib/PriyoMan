@@ -1528,6 +1528,13 @@ export default function App() {
         whatsappDigits={whatsappDigits}
         bkashNumber={remoteSettings?.bkashNumber}
         nagadNumber={remoteSettings?.nagadNumber}
+        brandInfo={{
+          name: brandName,
+          tagline: remoteSettings?.tagline || 'Wear Your Confidence',
+          phone: phoneDisplay,
+          email: contactEmail,
+          address: contactAddress,
+        }}
       />
 
       {/* Google Sheets ERP Setup & Image Size Guide Modal */}

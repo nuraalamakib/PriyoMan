@@ -74,7 +74,6 @@ export default function App() {
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [sortBy, setSortBy] = useState<SortOption>('featured');
   const [viewAllMode, setViewAllMode] = useState(false);
-  const [cardColorSelection, setCardColorSelection] = useState<Record<string, number>>({});
 
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
@@ -970,11 +969,14 @@ export default function App() {
             sortBy === 'featured';
 
           const renderProductCard = (product: Product, _compact = false) => {
-            const cIdx = cardColorSelection[product.id] ?? 0;
-            const activeColor = product.colors[cIdx] || product.colors[0];
+            const activeColor =
+              product.colors.find((c) => c.totalStock > 0) || product.colors[0];
             const cardImg = activeColor?.imageUrl || product.defaultImageUrl;
             const cardHex = activeColor?.colorHex || '#192334';
-            const price = activeColor?.sizes[0]?.sellPrice ?? product.minPrice;
+            const defaultVariant =
+              activeColor?.sizes.find((v) => v.stock > 0) || activeColor?.sizes[0];
+            const price = defaultVariant?.sellPrice ?? product.minPrice;
+            const isOut = !defaultVariant || defaultVariant.stock <= 0;
             const savings =
               product.compareAtPrice && product.compareAtPrice > price
                 ? Math.round(((product.compareAtPrice - price) / product.compareAtPrice) * 100)
@@ -985,7 +987,7 @@ export default function App() {
                 key={product.id}
                 className="pm-neon-card flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-[#E5E9F0] bg-white"
               >
-                {/* Uniform 4:5 Apparel Aspect Stage (opens detailed view with zoom & related items) */}
+                {/* Uniform 4:5 Apparel Aspect Stage (tap to view colors, sizes, stock & details) */}
                 <button
                   type="button"
                   onClick={() => setActiveProduct(product)}
@@ -995,7 +997,7 @@ export default function App() {
                     silhouette={product.silhouette}
                     colorHex={cardHex}
                     imageUrl={cardImg}
-                    alt={`${product.name} in ${activeColor?.color || ''}`}
+                    alt={product.name}
                     className="transition-transform duration-500 group-hover:scale-[1.04]"
                   />
                   {(product.badge || savings > 0) && (
@@ -1019,98 +1021,24 @@ export default function App() {
                   )}
                 </button>
 
-                {/* Compact Mobile-First Product Details */}
+                {/* Clean Minimal Card Info: Category, Name, Price, Add to Cart & Buy Now */}
                 <div className="flex flex-1 flex-col p-2.5 sm:p-3.5 lg:p-4">
-                  <div className="flex items-center justify-between gap-1 text-[9.5px] font-medium text-[#6B778C] sm:gap-2 sm:text-[11px]">
-                    <span className="truncate">{product.subcategory}</span>
-                    <span
-                      className={`shrink-0 tabular-nums ${
-                        product.totalStock === 0
-                          ? 'text-red-600'
-                          : product.totalStock <= 5
-                            ? 'text-[#E26E1F]'
-                            : 'text-emerald-700'
-                      }`}
-                    >
-                      {product.totalStock === 0 ? 'Sold out' : `${product.totalStock} left`}
-                    </span>
+                  <div className="truncate text-[9.5px] font-medium text-[#6B778C] sm:text-[11px]">
+                    {product.subcategory || product.category}
                   </div>
-                  {(product.fabric || product.gsm) && (
-                    <div className="mt-0.5 truncate text-[9.5px] text-[#526075] sm:mt-1 sm:text-[11px]">
-                      {product.fabric}
-                      {product.fabric && product.gsm ? ' · ' : ''}
-                      {product.gsm && (
-                        <span className="font-mono font-semibold text-[#141D2B]">{product.gsm}</span>
-                      )}
-                    </div>
-                  )}
 
                   <button
                     type="button"
                     onClick={() => setActiveProduct(product)}
-                    className="mt-0.5 line-clamp-2 min-h-[2.45em] text-left font-display text-[12px] leading-snug font-semibold text-[#141D2B] transition-colors hover:text-[#E26E1F] sm:mt-1 sm:line-clamp-1 sm:min-h-0 sm:text-[14px] lg:text-[15px]"
+                    className="mt-0.5 line-clamp-2 min-h-[2.45em] text-left font-display text-[12.5px] leading-snug font-semibold text-[#141D2B] transition-colors hover:text-[#E26E1F] sm:mt-1 sm:line-clamp-1 sm:min-h-0 sm:text-[14.5px] lg:text-[15.5px]"
                   >
                     {product.name}
                   </button>
 
-                  {/* Color Swatches */}
-                  <div className="mt-1.5 flex items-center gap-1 sm:mt-2 sm:gap-1.5">
-                    {product.colors.map((c, idx) => {
-                      const selected = idx === cIdx;
-                      return (
-                        <button
-                          key={c.color}
-                          type="button"
-                          title={`${c.color} (${c.totalStock} left)`}
-                          aria-label={`${product.name} color ${c.color}`}
-                          onClick={() =>
-                            setCardColorSelection((prev) => ({ ...prev, [product.id]: idx }))
-                          }
-                          className={`h-3.5 w-3.5 shrink-0 rounded-full border transition-transform sm:h-4 sm:w-4 ${
-                            selected
-                              ? 'scale-110 border-[#F98636] ring-2 ring-[#F98636]/30'
-                              : 'border-[#CBD5E1] hover:scale-105'
-                          } ${c.totalStock <= 0 ? 'opacity-40' : ''}`}
-                          style={{ backgroundColor: c.colorHex }}
-                        />
-                      );
-                    })}
-                    <span className="ml-0.5 truncate text-[9.5px] text-[#6B778C] sm:text-[11px]">
-                      {activeColor?.color}
-                    </span>
-                  </div>
-
-                  {/* Live Per-Size Availability Strip */}
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1 sm:mt-2">
-                    {activeColor?.sizes.map((variant) => {
-                      const out = variant.stock <= 0;
-                      return (
-                        <button
-                          key={variant.sku}
-                          type="button"
-                          disabled={out}
-                          onClick={() => addToCart(product, variant, 1)}
-                          title={
-                            out
-                              ? `${variant.size} sold out`
-                              : `Quick add ${variant.size} (${variant.stock} left)`
-                          }
-                          className={`min-w-[23px] rounded border px-1 py-0.5 text-[9.5px] font-semibold transition-colors whitespace-nowrap shrink-0 sm:min-w-[28px] sm:px-1.5 sm:text-[10.5px] ${
-                            out
-                              ? 'cursor-not-allowed border-[#E5E9F0] bg-[#F1F5F9] text-[#94A3B8] line-through'
-                              : 'border-[#D5DCE6] bg-white text-[#141D2B] hover:border-[#F98636] hover:bg-[#FFF4EC] hover:text-[#E26E1F]'
-                          }`}
-                        >
-                          {variant.size}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Aligned Price & Stacked Compact Actions on Mobile (matches 2-column compact reference) */}
-                  <div className="mt-auto border-t border-[#F1F4F8] pt-2 sm:pt-3">
+                  {/* Price & Stacked Compact Actions on Mobile */}
+                  <div className="mt-auto pt-2 sm:pt-3">
                     <div className="flex flex-wrap items-baseline gap-1 sm:gap-1.5">
-                      <span className="font-display text-[13px] font-bold text-[#141D2B] tabular-nums sm:text-base">
+                      <span className="font-display text-[13.5px] font-bold text-[#141D2B] tabular-nums sm:text-base">
                         {formatBDT(price)}
                       </span>
                       {product.compareAtPrice && product.compareAtPrice > price && (
@@ -1120,37 +1048,30 @@ export default function App() {
                       )}
                     </div>
 
-                    {(() => {
-                      const defaultVariant =
-                        activeColor?.sizes.find((v) => v.stock > 0) || activeColor?.sizes[0];
-                      const isOut = !defaultVariant || defaultVariant.stock <= 0;
-                      return (
-                        <div className="mt-2 flex flex-col gap-1.5 sm:mt-2.5 sm:grid sm:grid-cols-2 sm:gap-1.5">
-                          <button
-                            type="button"
-                            disabled={isOut}
-                            onClick={() =>
-                              defaultVariant && addToCart(product, defaultVariant, 1)
-                            }
-                            className="pm-btn-shine inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg border border-[#141D2B] bg-white px-2 text-[10.5px] font-bold tracking-wide text-[#141D2B] transition-colors hover:bg-[#141D2B] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap sm:h-9 sm:border-transparent sm:bg-[#141D2B] sm:px-2 sm:text-[11px] sm:font-semibold sm:text-white sm:hover:bg-[#233047]"
-                          >
-                            <ShoppingCart className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
-                            <span>Add to Cart</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isOut}
-                            onClick={() =>
-                              defaultVariant && handleBuyNow(product, defaultVariant, 1)
-                            }
-                            className="pm-btn-shine inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg bg-[#F98636] px-2 text-[10.5px] font-bold tracking-wide text-[#0E1520] hover:bg-[#E26E1F] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap sm:h-9 sm:px-2 sm:text-[11px]"
-                          >
-                            <Zap className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
-                            <span>Buy Now</span>
-                          </button>
-                        </div>
-                      );
-                    })()}
+                    <div className="mt-2 flex flex-col gap-1.5 sm:mt-2.5 sm:grid sm:grid-cols-2 sm:gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isOut}
+                        onClick={() =>
+                          defaultVariant && addToCart(product, defaultVariant, 1)
+                        }
+                        className="pm-btn-shine inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg border border-[#141D2B] bg-white px-2 text-[10.5px] font-bold tracking-wide text-[#141D2B] transition-colors hover:bg-[#141D2B] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap sm:h-9 sm:border-transparent sm:bg-[#141D2B] sm:px-2 sm:text-[11px] sm:font-semibold sm:text-white sm:hover:bg-[#233047]"
+                      >
+                        <ShoppingCart className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
+                        <span>Add to Cart</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isOut}
+                        onClick={() =>
+                          defaultVariant && handleBuyNow(product, defaultVariant, 1)
+                        }
+                        className="pm-btn-shine inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg bg-[#F98636] px-2 text-[10.5px] font-bold tracking-wide text-[#0E1520] hover:bg-[#E26E1F] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap sm:h-9 sm:px-2 sm:text-[11px]"
+                      >
+                        <Zap className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
+                        <span>Buy Now</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               </article>

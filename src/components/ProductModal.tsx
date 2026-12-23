@@ -248,8 +248,11 @@ export default function ProductModal({
                   <span>
                     Color: <span className="font-medium text-[#526075]">{activeColorObj?.color}</span>
                   </span>
-                  <span className="text-[10px] font-normal text-[#7B8798]">
-                    {product.colors.length} {product.colors.length === 1 ? 'shade' : 'shades'}
+                  <span className="text-[10px] font-normal text-[#7B8798] tabular-nums">
+                    {product.colors.length} {product.colors.length === 1 ? 'shade' : 'shades'} ·{' '}
+                    <span className={activeColorObj?.totalStock ? 'text-emerald-700 font-medium' : 'text-red-500 font-medium'}>
+                      {activeColorObj?.totalStock ? `${activeColorObj.totalStock} pcs` : 'Sold out'}
+                    </span>
                   </span>
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -281,10 +284,12 @@ export default function ProductModal({
                 </div>
               </div>
 
-              {/* 5. Sizes + Qty on Same Compact Row */}
+              {/* 5. Sizes (with live available count per size) + Qty on Same Compact Row */}
               <div className="mt-2.5 flex items-end justify-between gap-2.5 sm:mt-3.5 sm:gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="text-[11px] font-semibold text-[#141D2B] sm:text-xs">Size</div>
+                  <div className="text-[11px] font-semibold text-[#141D2B] sm:text-xs">
+                    Size <span className="text-[10px] font-normal text-[#7B8798]">(stock available)</span>
+                  </div>
                   <div className="mt-1 flex flex-wrap gap-1.5 sm:mt-1.5">
                     {activeColorObj?.sizes.map((variant) => {
                       const active = variant.size === selectedSize;
@@ -299,16 +304,31 @@ export default function ProductModal({
                             setSelectedSize(variant.size);
                             setQty(1);
                           }}
-                          className={`min-w-[34px] rounded-lg border px-2 py-1 text-[11px] font-semibold transition-all whitespace-nowrap shrink-0 active:scale-95 sm:min-w-[44px] sm:px-2.5 sm:py-2 sm:text-xs ${
+                          className={`flex min-w-[38px] flex-col items-center justify-center rounded-lg border px-2 py-1 leading-tight transition-all whitespace-nowrap shrink-0 active:scale-95 sm:min-w-[48px] sm:px-2.5 sm:py-1.5 ${
                             out
-                              ? 'cursor-not-allowed border-[#E2E8F0] bg-[#F1F5F9] text-[#94A3B8] line-through'
+                              ? 'cursor-not-allowed border-[#E2E8F0] bg-[#F1F5F9] text-[#94A3B8]'
                               : active
                                 ? 'border-[#141D2B] bg-[#141D2B] text-white shadow-sm'
                                 : 'border-[#D5DCE6] bg-white text-[#141D2B] hover:border-[#F98636]'
                           }`}
                           title={out ? `${variant.size} — Sold out` : `${variant.size} — ${variant.stock} available`}
                         >
-                          {variant.size}
+                          <span className={`text-[11px] font-bold sm:text-xs ${out ? 'line-through' : ''}`}>
+                            {variant.size}
+                          </span>
+                          <span
+                            className={`font-mono text-[9px] font-medium tabular-nums sm:text-[9.5px] ${
+                              out
+                                ? 'text-[#94A3B8]'
+                                : active
+                                  ? 'text-[#FBA15E]'
+                                  : variant.stock <= 3
+                                    ? 'text-[#E26E1F]'
+                                    : 'text-emerald-700'
+                            }`}
+                          >
+                            {out ? 'Out' : `${variant.stock} left`}
+                          </span>
                         </button>
                       );
                     })}

@@ -1318,6 +1318,76 @@ function doGet(e) {
     }
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    // Privacy-safe live customer order tracking endpoint (Order ID or Mobile Number)
+    if (action === 'trackOrder') {
+      var rawQ = String((e && e.parameter && e.parameter.q) || '').trim();
+      var qLower = rawQ.toLowerCase();
+      var qDigits = rawQ.replace(/\\D/g, '');
+      if (qLower.length < 4 && qDigits.length < 6) {
+        return ContentService
+          .createTextOutput(JSON.stringify({ ok: true, orders: [] }))
+          .setMimeType(ContentService.MimeType.JSON);
+      }
+      var ordersSh = ss.getSheetByName('Orders');
+      var matches = [];
+      if (ordersSh && ordersSh.getLastRow() >= 2) {
+        var oValues = ordersSh.getDataRange().getValues();
+        for (var r = 1; r < oValues.length && matches.length < 10; r++) {
+          var row = oValues[r];
+          var oId = String(row[1] || '').trim();
+          var oPhone = String(row[4] || '').replace(/^'/, '').trim();
+          var oPhoneDigits = oPhone.replace(/\\D/g, '');
+          var idHit = qLower.length >= 4 && oId.toLowerCase() === qLower;
+          var phoneHit = qDigits.length >= 6 && oPhoneDigits.length >= 6 && (
+            oPhoneDigits === qDigits ||
+            oPhoneDigits.slice(-10) === qDigits.slice(-10) ||
+            oPhoneDigits.indexOf(qDigits) === oPhoneDigits.length - qDigits.length
+          );
+          if (!idHit && !phoneHit) continue;
+          var ts = row[0];
+          var oDateCell = String(row[20] || '').replace(/^'/, '').trim();
+          var oTimeCell = String(row[21] || '').replace(/^'/, '').trim();
+          if (!oDateCell && ts instanceof Date && !isNaN(ts.getTime())) {
+            oDateCell = Utilities.formatDate(ts, 'Asia/Dhaka', 'dd MMM yyyy');
+          }
+          if (!oTimeCell && ts instanceof Date && !isNaN(ts.getTime())) {
+            oTimeCell = Utilities.formatDate(ts, 'Asia/Dhaka', 'hh:mm a');
+          }
+          // Mask phone middle digits when looked up by Order ID only
+          var safePhone = phoneHit
+            ? oPhone
+            : (oPhoneDigits.length >= 8
+              ? '+' + oPhoneDigits.slice(0, 5) + '****' + oPhoneDigits.slice(-4)
+              : oPhone);
+          matches.push({
+            orderId: oId,
+            status: String(row[2] || 'Pending'),
+            paymentStatus: String(row[19] || 'Unpaid'),
+            orderDate: oDateCell,
+            orderTime: oTimeCell,
+            customerName: String(row[3] || ''),
+            phone: safePhone,
+            address: String(row[5] || ''),
+            city: String(row[6] || ''),
+            deliveryZone: String(row[7] || ''),
+            paymentMethod: String(row[8] || 'COD'),
+            trxId: String(row[9] || ''),
+            itemsText: String(row[10] || ''),
+            subtotal: Number(row[11] || 0),
+            promoCode: String(row[12] || ''),
+            discount: Number(row[13] || 0),
+            deliveryFee: Number(row[14] || 0),
+            total: Number(row[15] || 0),
+            note: String(row[18] || '')
+          });
+        }
+      }
+      return ContentService
+        .createTextOutput(JSON.stringify({ ok: true, orders: matches }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
     var out = {};
 
     if (action === 'all' || action === 'inventory') {

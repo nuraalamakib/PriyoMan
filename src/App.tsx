@@ -16,6 +16,7 @@ import {
   Zap,
   CheckCircle2,
   AlertCircle,
+  PackageSearch,
 } from 'lucide-react';
 import { playAddToCartSound, playErrorSound, playSelectSound } from './lib/sounds';
 import { STORE_CONFIG, LOCAL_STORAGE_KEYS } from './config';
@@ -47,6 +48,7 @@ import CartDrawer from './components/CartDrawer';
 import SheetSetupModal from './components/SheetSetupModal';
 import OfflineStatusPopup from './components/OfflineStatusPopup';
 import PWAInstallButton from './components/PWAInstallButton';
+import TrackOrderModal from './components/TrackOrderModal';
 import { matchesProductSearch } from './lib/search';
 
 type SortOption = 'featured' | 'price_asc' | 'price_desc';
@@ -81,6 +83,7 @@ export default function App() {
   const [cartInitialStep, setCartInitialStep] = useState<'bag' | 'checkout'>('bag');
   const [bagBump, setBagBump] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
+  const [trackOpen, setTrackOpen] = useState(false);
   const [toast, setToast] = useState<{ id: number; message: string; type: 'success' | 'error' | 'info' } | null>(null);
 
   const [cart, setCart] = useState<CartItem[]>(() => {
@@ -652,6 +655,19 @@ export default function App() {
             </div>
 
 
+            <button
+              type="button"
+              onClick={() => {
+                playSelectSound();
+                setCatDropdownOpen(false);
+                setTrackOpen(true);
+              }}
+              className="pm-nav-link inline-flex items-center gap-1.5 transition-colors hover:text-[#141D2B] whitespace-nowrap shrink-0"
+            >
+              <PackageSearch className="h-3.5 w-3.5 text-[#E26E1F]" />
+              <span>Track Order</span>
+            </button>
+
             <a
               href="#contact"
               onClick={(e) => {
@@ -744,6 +760,18 @@ export default function App() {
                   </div>
                 ))}
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  playSelectSound();
+                  setMobileMenuOpen(false);
+                  setTrackOpen(true);
+                }}
+                className="flex items-center gap-2 py-1 text-left text-[#141D2B] hover:text-[#E26E1F]"
+              >
+                <PackageSearch className="h-4 w-4 text-[#E26E1F]" />
+                <span>Track Order</span>
+              </button>
               <a
                 href="#contact"
                 onClick={(e) => {
@@ -1444,6 +1472,16 @@ export default function App() {
               <div className="text-[11px] font-semibold uppercase tracking-wider text-white">Quick Links</div>
               <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs">
                 <a href="#shop" className="transition-colors hover:text-[#F98636]">Shop</a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSelectSound();
+                    setTrackOpen(true);
+                  }}
+                  className="transition-colors hover:text-[#F98636]"
+                >
+                  Track Order
+                </button>
                 <a href="#contact" className="transition-colors hover:text-[#F98636]">Contact</a>
                 <a
                   href={`https://wa.me/${whatsappDigits}`}
@@ -1549,6 +1587,14 @@ export default function App() {
         promoCount={promoCodes.filter((p) => p.active).length}
         onSyncUrl={handleSyncFromUrl}
         onResetDefault={handleResetDefault}
+      />
+
+      {/* Order Tracking Modal (Order ID or Mobile Number) */}
+      <TrackOrderModal
+        open={trackOpen}
+        whatsappDigits={whatsappDigits}
+        brandName={brandName}
+        onClose={() => setTrackOpen(false)}
       />
 
       {/* Offline Mode & Reconnect Sweet Popup Notifications */}

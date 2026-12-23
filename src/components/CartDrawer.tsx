@@ -32,6 +32,7 @@ import {
   ReceiptBrandInfo,
   shareOrderReceiptPDF,
 } from '../lib/receipt';
+import { saveRecentOrder } from '../lib/orderTracker';
 import { STORE_CONFIG } from '../config';
 import { BANGLADESH_DIVISIONS } from '../data/bangladeshLocations';
 import { playErrorSound, playOrderSuccessSound, playSelectSound } from '../lib/sounds';
@@ -230,6 +231,7 @@ export default function CartDrawer({
       setSheetSynced(false);
     } finally {
       playOrderSuccessSound();
+      saveRecentOrder(order);
       setConfirmedOrder(order);
       setCopiedText(false);
       setPdfFeedback('');

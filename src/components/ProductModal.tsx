@@ -121,9 +121,10 @@ export default function ProductModal({
     .join('  ·  ');
 
   return (
+    <>
     <main
       aria-label={product.name}
-      className="pm-modal-in bg-[#F6F7F9] pb-16 sm:pb-0"
+      className="pm-modal-in bg-[#F6F7F9] pb-20 sm:pb-0"
     >
       {/* Integrated Page Breadcrumb & Back Bar */}
       <div className="border-b border-[#E5E9F0] bg-white">
@@ -380,14 +381,14 @@ export default function ProductModal({
               </p>
             )}
 
-            {/* Inline Actions on Desktop & Tablet */}
-            <div className="mt-auto hidden pt-6 sm:block">
-              <div className="grid grid-cols-2 gap-3">
+            {/* Inline Actions (visible directly under product on Mobile, Tablet & Desktop) */}
+            <div className="mt-auto pt-4 sm:pt-6">
+              <div className="grid grid-cols-2 gap-2 sm:gap-3">
                 <button
                   type="button"
                   disabled={stock <= 0}
                   onClick={handleAdd}
-                  className={`pm-btn-shine flex h-11 items-center justify-center gap-2 rounded-lg border px-4 text-xs font-bold tracking-wide whitespace-nowrap ${
+                  className={`pm-btn-shine flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 text-[11.5px] font-bold tracking-wide whitespace-nowrap sm:h-11 sm:gap-2 sm:px-4 sm:text-xs ${
                     added
                       ? 'border-emerald-600 bg-emerald-600 text-white'
                       : stock <= 0
@@ -397,11 +398,13 @@ export default function ProductModal({
                 >
                   {added ? (
                     <>
-                      <Check className="h-4 w-4 pm-check-pop" /> Added!
+                      <Check className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4 pm-check-pop" />
+                      <span className="truncate">Added!</span>
                     </>
                   ) : (
                     <>
-                      <ShoppingCart className="h-4 w-4" /> Add to Cart
+                      <ShoppingCart className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                      <span className="truncate">Add to Cart</span>
                     </>
                   )}
                 </button>
@@ -410,14 +413,14 @@ export default function ProductModal({
                   type="button"
                   disabled={stock <= 0}
                   onClick={handleBuyNow}
-                  className={`pm-btn-shine flex h-11 items-center justify-center gap-2 rounded-lg px-4 text-xs font-bold tracking-wide whitespace-nowrap shadow-sm ${
+                  className={`pm-btn-shine flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 text-[11.5px] font-bold tracking-wide whitespace-nowrap shadow-sm sm:h-11 sm:gap-2 sm:px-4 sm:text-xs ${
                     stock <= 0
                       ? 'cursor-not-allowed bg-slate-200 text-slate-500'
                       : 'bg-[#F98636] text-[#0E1520] hover:bg-[#E26E1F] hover:text-white'
                   }`}
                 >
-                  <Zap className="h-4 w-4 shrink-0" />
-                  <span>Buy Now</span>
+                  <Zap className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+                  <span className="truncate">Buy Now</span>
                 </button>
               </div>
 
@@ -425,7 +428,7 @@ export default function ProductModal({
                 href={whatsappInquiry}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#D5DCE6] text-xs font-semibold text-[#141D2B] transition-colors hover:border-[#141D2B] hover:bg-[#F6F7F9]"
+                className="mt-3 hidden h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#D5DCE6] text-xs font-semibold text-[#141D2B] transition-colors hover:border-[#141D2B] hover:bg-[#F6F7F9] sm:inline-flex"
               >
                 <MessageCircle className="h-4 w-4 text-emerald-600" />
                 Ask on WhatsApp ({STORE_CONFIG.phoneDisplay})
@@ -532,25 +535,27 @@ export default function ProductModal({
                           )}
                         </div>
 
-                        <div className="mt-2 flex flex-col gap-1.5 sm:mt-2.5 sm:grid sm:grid-cols-2 sm:gap-1.5">
-                          <button
-                            type="button"
-                            disabled={relOut}
-                            onClick={() => defaultVariant && onAddToCart(rel, defaultVariant, 1)}
-                            className="pm-btn-shine inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg border border-[#141D2B] bg-white px-2 text-[10.5px] font-bold text-[#141D2B] transition-colors hover:bg-[#141D2B] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap sm:h-9 sm:border-transparent sm:bg-[#141D2B] sm:text-[11px] sm:font-semibold sm:text-white sm:hover:bg-[#233047]"
-                          >
-                            <ShoppingCart className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
-                            <span>Add to Cart</span>
-                          </button>
-                          <button
-                            type="button"
-                            disabled={relOut}
-                            onClick={() => defaultVariant && onBuyNow(rel, defaultVariant, 1)}
-                            className="pm-btn-shine inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg bg-[#F98636] px-2 text-[10.5px] font-bold text-[#0E1520] hover:bg-[#E26E1F] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap sm:h-9 sm:text-[11px]"
-                          >
-                            <Zap className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
-                            <span>Buy Now</span>
-                          </button>
+                        <div className="@container mt-2 sm:mt-2.5">
+                          <div className="flex flex-col-reverse gap-1.5 @[188px]:grid @[188px]:grid-cols-2 @[188px]:gap-1.5">
+                            <button
+                              type="button"
+                              disabled={relOut}
+                              onClick={() => defaultVariant && onAddToCart(rel, defaultVariant, 1)}
+                              className="pm-btn-shine inline-flex h-[34px] w-full min-w-0 items-center justify-center gap-1 rounded-lg border border-[#141D2B] bg-white px-2 text-[10.5px] font-bold tracking-wide text-[#141D2B] transition-colors hover:bg-[#141D2B] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap min-[380px]:text-[11px] sm:h-9 sm:border-transparent sm:bg-[#141D2B] sm:px-1.5 sm:text-[11px] sm:font-semibold sm:text-white sm:hover:bg-[#233047]"
+                            >
+                              <ShoppingCart className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
+                              <span className="truncate">Add to Cart</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={relOut}
+                              onClick={() => defaultVariant && onBuyNow(rel, defaultVariant, 1)}
+                              className="pm-btn-shine inline-flex h-[34px] w-full min-w-0 items-center justify-center gap-1 rounded-lg bg-[#F98636] px-2 text-[10.5px] font-bold tracking-wide text-[#0E1520] hover:bg-[#E26E1F] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap min-[380px]:text-[11px] sm:h-9 sm:px-1.5 sm:text-[11px]"
+                            >
+                              <Zap className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
+                              <span className="truncate">Buy Now</span>
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -562,14 +567,16 @@ export default function ProductModal({
         </section>
       )}
 
-      {/* Sticky Bottom Mobile Action Bar (fixed along bottom of the product page) */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E5E9F0] bg-white/96 p-2.5 shadow-[0_-4px_20px_rgba(14,21,32,0.08)] backdrop-blur-sm sm:hidden">
+    </main>
+
+      {/* Sticky Bottom Mobile Action Bar (outside transformed main so it always pins to screen bottom) */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#E5E9F0] bg-white/96 p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(14,21,32,0.08)] backdrop-blur-sm sm:hidden">
         <div className="flex items-center gap-2">
           <button
             type="button"
             disabled={stock <= 0}
             onClick={handleAdd}
-            className={`pm-btn-shine flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-bold whitespace-nowrap ${
+            className={`pm-btn-shine flex h-10 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border px-2 text-[11.5px] font-bold whitespace-nowrap ${
               added
                 ? 'border-emerald-600 bg-emerald-600 text-white'
                 : stock <= 0
@@ -579,11 +586,13 @@ export default function ProductModal({
           >
             {added ? (
               <>
-                <Check className="h-3.5 w-3.5 pm-check-pop" /> Added!
+                <Check className="h-3.5 w-3.5 shrink-0 pm-check-pop" />
+                <span className="truncate">Added!</span>
               </>
             ) : (
               <>
-                <ShoppingCart className="h-3.5 w-3.5" /> Add to Cart
+                <ShoppingCart className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Add to Cart</span>
               </>
             )}
           </button>
@@ -592,14 +601,14 @@ export default function ProductModal({
             type="button"
             disabled={stock <= 0}
             onClick={handleBuyNow}
-            className={`pm-btn-shine flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold whitespace-nowrap shadow-sm ${
+            className={`pm-btn-shine flex h-10 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg px-2 text-[11.5px] font-bold whitespace-nowrap shadow-sm ${
               stock <= 0
                 ? 'cursor-not-allowed bg-slate-200 text-slate-500'
                 : 'bg-[#F98636] text-[#0E1520]'
             }`}
           >
             <Zap className="h-3.5 w-3.5 shrink-0" />
-            <span>Buy Now</span>
+            <span className="truncate">Buy Now</span>
           </button>
 
           <a
@@ -613,6 +622,6 @@ export default function ProductModal({
           </a>
         </div>
       </div>
-    </main>
+    </>
   );
 }

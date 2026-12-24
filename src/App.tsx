@@ -1183,29 +1183,31 @@ export default function App() {
                       )}
                     </div>
 
-                    <div className="mt-2 flex flex-col gap-1.5 sm:mt-2.5 sm:grid sm:grid-cols-2 sm:gap-1.5">
-                      <button
-                        type="button"
-                        disabled={isOut}
-                        onClick={() =>
-                          defaultVariant && addToCart(product, defaultVariant, 1)
-                        }
-                        className="pm-btn-shine inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg border border-[#141D2B] bg-white px-2 text-[10.5px] font-bold tracking-wide text-[#141D2B] transition-colors hover:bg-[#141D2B] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap sm:h-9 sm:border-transparent sm:bg-[#141D2B] sm:px-2 sm:text-[11px] sm:font-semibold sm:text-white sm:hover:bg-[#233047]"
-                      >
-                        <ShoppingCart className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
-                        <span>Add to Cart</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isOut}
-                        onClick={() =>
-                          defaultVariant && handleBuyNow(product, defaultVariant, 1)
-                        }
-                        className="pm-btn-shine inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg bg-[#F98636] px-2 text-[10.5px] font-bold tracking-wide text-[#0E1520] hover:bg-[#E26E1F] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap sm:h-9 sm:px-2 sm:text-[11px]"
-                      >
-                        <Zap className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
-                        <span>Buy Now</span>
-                      </button>
+                    <div className="@container mt-2 sm:mt-2.5">
+                      <div className="flex flex-col-reverse gap-1.5 @[188px]:grid @[188px]:grid-cols-2 @[188px]:gap-1.5">
+                        <button
+                          type="button"
+                          disabled={isOut}
+                          onClick={() =>
+                            defaultVariant && addToCart(product, defaultVariant, 1)
+                          }
+                          className="pm-btn-shine inline-flex h-[34px] w-full min-w-0 items-center justify-center gap-1 rounded-lg border border-[#141D2B] bg-white px-2 text-[10.5px] font-bold tracking-wide text-[#141D2B] transition-colors hover:bg-[#141D2B] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap min-[380px]:text-[11px] sm:h-9 sm:border-transparent sm:bg-[#141D2B] sm:px-1.5 sm:text-[11px] sm:font-semibold sm:text-white sm:hover:bg-[#233047]"
+                        >
+                          <ShoppingCart className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
+                          <span className="truncate">Add to Cart</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isOut}
+                          onClick={() =>
+                            defaultVariant && handleBuyNow(product, defaultVariant, 1)
+                          }
+                          className="pm-btn-shine inline-flex h-[34px] w-full min-w-0 items-center justify-center gap-1 rounded-lg bg-[#F98636] px-2 text-[10.5px] font-bold tracking-wide text-[#0E1520] hover:bg-[#E26E1F] hover:text-white disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap min-[380px]:text-[11px] sm:h-9 sm:px-1.5 sm:text-[11px]"
+                        >
+                          <Zap className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />
+                          <span className="truncate">Buy Now</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

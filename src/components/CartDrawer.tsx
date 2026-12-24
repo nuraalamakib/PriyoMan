@@ -105,6 +105,7 @@ function parseBangladeshPhone(raw: string): {
 interface CartDrawerProps {
   open: boolean;
   initialStep?: 'bag' | 'checkout';
+  isExpressCheckout?: boolean;
   onClose: () => void;
   items: CartItem[];
   promoCodes: PromoCode[];
@@ -124,6 +125,7 @@ interface CartDrawerProps {
 export default function CartDrawer({
   open,
   initialStep = 'bag',
+  isExpressCheckout = false,
   onClose,
   items,
   promoCodes,
@@ -342,7 +344,7 @@ export default function CartDrawer({
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-white px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2.5">
-            {step === 'checkout' && (
+            {step === 'checkout' && !isExpressCheckout && (
               <button
                 type="button"
                 onClick={() => {
@@ -590,21 +592,56 @@ export default function CartDrawer({
               {items.length > 0 && (
                 <div className="rounded-xl border border-[#E5E9F0] bg-white p-3.5 shadow-2xs">
                   <div className="flex items-center justify-between text-xs font-semibold text-[#141D2B]">
-                    <span>{items.reduce((s, i) => s + i.quantity, 0)} item(s) in order</span>
-                    <button
-                      type="button"
-                      onClick={() => setStep('bag')}
-                      className="text-[#E26E1F] hover:underline"
-                    >
-                      Edit cart
-                    </button>
+                    <span>
+                      {isExpressCheckout
+                        ? 'Direct Checkout Item'
+                        : `${items.reduce((s, i) => s + i.quantity, 0)} item(s) in order`}
+                    </span>
+                    {!isExpressCheckout && (
+                      <button
+                        type="button"
+                        onClick={() => setStep('bag')}
+                        className="text-[#E26E1F] hover:underline"
+                      >
+                        Edit cart
+                      </button>
+                    )}
                   </div>
-                  <div className="mt-2 max-h-24 space-y-1.5 overflow-y-auto">
+                  <div className="mt-2 max-h-28 space-y-2 overflow-y-auto">
                     {items.map((i) => (
-                      <div key={i.key} className="flex items-center justify-between text-[12px] text-[#526075]">
-                        <span className="truncate pr-2">
-                          {i.name} ({i.size}, {i.color}) × {i.quantity}
-                        </span>
+                      <div key={i.key} className="flex items-center justify-between gap-2 text-[12px] text-[#526075]">
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate font-medium text-[#141D2B]">{i.name}</div>
+                          <div className="text-[11px] text-[#6B778C]">
+                            {i.size} · {i.color}
+                            {!isExpressCheckout ? ` × ${i.quantity}` : ''}
+                          </div>
+                        </div>
+                        {isExpressCheckout && (
+                          <div className="flex shrink-0 items-center rounded-md border border-[#DCE2EB] bg-[#F8FAFC]">
+                            <button
+                              type="button"
+                              disabled={i.quantity <= 1}
+                              onClick={() => onUpdateQty(i.key, -1)}
+                              aria-label="Decrease quantity"
+                              className="flex h-6 w-6 items-center justify-center text-[#141D2B] hover:bg-[#E8EDF3] disabled:opacity-35"
+                            >
+                              <Minus className="h-3 w-3" />
+                            </button>
+                            <span className="w-6 text-center font-mono text-[11px] font-semibold text-[#141D2B] tabular-nums">
+                              {i.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={i.quantity >= i.maxStock}
+                              onClick={() => onUpdateQty(i.key, 1)}
+                              aria-label="Increase quantity"
+                              className="flex h-6 w-6 items-center justify-center text-[#141D2B] hover:bg-[#E8EDF3] disabled:opacity-35"
+                            >
+                              <Plus className="h-3 w-3" />
+                            </button>
+                          </div>
+                        )}
                         <span className="font-mono font-semibold text-[#141D2B] tabular-nums shrink-0">
                           {formatBDT(i.price * i.quantity)}
                         </span>

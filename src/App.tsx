@@ -81,6 +81,8 @@ export default function App() {
   const savedScrollYRef = useRef<number>(0);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartInitialStep, setCartInitialStep] = useState<'bag' | 'checkout'>('bag');
+  const [expressItems, setExpressItems] = useState<CartItem[] | null>(null);
+  const [expressPromo, setExpressPromo] = useState<PromoCode | null>(null);
   const [bagBump, setBagBump] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [trackOpen, setTrackOpen] = useState(false);
@@ -392,9 +394,31 @@ export default function App() {
   };
 
   const handleBuyNow = (product: Product, variant: ProductVariant, quantity = 1) => {
-    const ok = addToCart(product, variant, quantity, true);
-    if (!ok) return;
+    if (variant.stock <= 0) {
+      playErrorSound();
+      showToast('This size is currently out of stock', 'error');
+      return;
+    }
+    const key = variant.sku || `${product.id}__${variant.size}__${variant.color}`;
+    const directItem: CartItem = {
+      key,
+      sku: variant.sku,
+      productId: product.id,
+      name: product.name,
+      category: product.category,
+      price: variant.sellPrice,
+      buyCost: variant.buyCost,
+      size: variant.size,
+      color: variant.color,
+      colorHex: variant.colorHex,
+      quantity: Math.min(variant.stock, Math.max(1, quantity)),
+      maxStock: variant.stock,
+      imageUrl: variant.imageUrl || product.defaultImageUrl,
+      silhouette: product.silhouette,
+    };
     playSelectSound();
+    setExpressItems([directItem]);
+    setExpressPromo(null);
     setCartInitialStep('checkout');
     setCartOpen(true);
   };
@@ -412,11 +436,25 @@ export default function App() {
         return { ...row, stock: Math.max(0, row.stock - matched.quantity) };
       })
     );
-    setCart([]);
+    if (!expressItems) {
+      setCart([]);
+    }
     showToast(`Order ${order.orderId} confirmed!`, 'success');
   };
 
   const updateCartQty = (key: string, delta: number) => {
+    if (expressItems) {
+      setExpressItems((prev) =>
+        prev
+          ? prev.map((item) => {
+              if (item.key !== key) return item;
+              const next = Math.max(1, Math.min(item.maxStock, item.quantity + delta));
+              return { ...item, quantity: next };
+            })
+          : prev
+      );
+      return;
+    }
     setCart((prev) =>
       prev
         .map((item) => {
@@ -429,6 +467,11 @@ export default function App() {
   };
 
   const removeCartItem = (key: string) => {
+    if (expressItems) {
+      setExpressItems(null);
+      setCartOpen(false);
+      return;
+    }
     setCart((prev) => prev.filter((item) => item.key !== key));
   };
 
@@ -688,6 +731,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 playSelectSound();
+                setExpressItems(null);
                 setCartInitialStep('bag');
                 setCartOpen(true);
               }}
@@ -1555,11 +1599,16 @@ export default function App() {
       <CartDrawer
         open={cartOpen}
         initialStep={cartInitialStep}
-        onClose={() => setCartOpen(false)}
-        items={cart}
+        isExpressCheckout={Boolean(expressItems)}
+        onClose={() => {
+          setCartOpen(false);
+          setExpressItems(null);
+          setExpressPromo(null);
+        }}
+        items={expressItems ?? cart}
         promoCodes={promoCodes}
-        appliedPromo={appliedPromo}
-        onApplyPromo={setAppliedPromo}
+        appliedPromo={expressItems ? expressPromo : appliedPromo}
+        onApplyPromo={expressItems ? setExpressPromo : setAppliedPromo}
         onUpdateQty={updateCartQty}
         onRemove={removeCartItem}
         onOrderConfirmed={handleOrderConfirmed}

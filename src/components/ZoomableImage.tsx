@@ -26,7 +26,8 @@ export default function ZoomableImage({
 }: ZoomableImageProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [isPressing, setIsPressing] = useState(false);
-  const [pos, setPos] = useState({ px: 0, py: 0, w: 0, h: 0 });
+  const [isTouch, setIsTouch] = useState(false);
+  const [pos, setPos] = useState({ px: 0, py: 0, w: 0, h: 0, top: 0 });
   const [imgFailed, setImgFailed] = useState(false);
 
   useEffect(() => {
@@ -48,6 +49,7 @@ export default function ZoomableImage({
       py,
       w: rect.width,
       h: rect.height,
+      top: rect.top,
     });
   };
 
@@ -59,6 +61,7 @@ export default function ZoomableImage({
     } catch {
       // ignore if capture unsupported
     }
+    setIsTouch(e.pointerType !== 'mouse');
     updatePoint(e.clientX, e.clientY);
     setIsPressing(true);
   };
@@ -66,6 +69,7 @@ export default function ZoomableImage({
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isPressing) return;
     e.preventDefault();
+    setIsTouch(e.pointerType !== 'mouse');
     updatePoint(e.clientX, e.clientY);
   };
 
@@ -82,8 +86,23 @@ export default function ZoomableImage({
     }
   };
 
-  const activeLensSize = pos.w > 0 ? Math.min(lensSize, Math.max(96, pos.w * 0.68)) : lensSize;
+  const activeLensSize = pos.w > 0
+    ? isTouch
+      ? Math.min(lensSize, Math.max(108, Math.min(pos.w * 0.42, 138)))
+      : Math.min(lensSize, Math.max(96, pos.w * 0.68))
+    : lensSize;
   const half = activeLensSize / 2;
+
+  // On touch screens, float the magnifying glass cleanly above the finger so the finger never blocks the view
+  const touchGap = 36;
+  const lensLeft = isTouch
+    ? Math.max(6, Math.min(pos.w - activeLensSize - 6, pos.px - half))
+    : pos.px - half;
+  const desiredTouchTop = pos.py - activeLensSize - touchGap;
+  const minViewportTop = -pos.top + 68;
+  const lensTop = isTouch
+    ? Math.max(minViewportTop, desiredTouchTop)
+    : pos.py - half;
 
   return (
     <div
@@ -95,12 +114,12 @@ export default function ZoomableImage({
       onPointerLeave={endPress}
       onContextMenu={(e) => e.preventDefault()}
       style={{ touchAction: 'none' }}
-      className={`relative h-full w-full overflow-hidden select-none ${
+      className={`relative h-full w-full select-none ${
         isPressing ? 'cursor-none' : 'cursor-zoom-in'
       } ${className}`}
     >
       {/* Animated Base Garment Image or Fallback Illustration */}
-      <div key={swapKey} className="pm-img-swap h-full w-full">
+      <div key={swapKey} className="pm-img-swap h-full w-full overflow-hidden">
         {hasPhoto ? (
           <img
             src={imageUrl}
@@ -114,16 +133,25 @@ export default function ZoomableImage({
         )}
       </div>
 
+      {/* Subtle Touch Target Dot at Exact Finger Position */}
+      {isPressing && isTouch && pos.w > 0 && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute z-20 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#F98636]/90 shadow-sm"
+          style={{ left: `${pos.px}px`, top: `${pos.py}px` }}
+        />
+      )}
+
       {/* Press-and-Hold Circular Magnifying Glass Lens */}
       {isPressing && pos.w > 0 && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute z-20 overflow-hidden rounded-full border-2 border-white shadow-[0_12px_32px_rgba(14,21,32,0.42)] ring-2 ring-[#F98636]"
+          className="pointer-events-none absolute z-30 overflow-hidden rounded-full border-2 border-white shadow-[0_12px_32px_rgba(14,21,32,0.42)] ring-2 ring-[#F98636]"
           style={{
             width: `${activeLensSize}px`,
             height: `${activeLensSize}px`,
-            left: `${pos.px - half}px`,
-            top: `${pos.py - half}px`,
+            left: `${lensLeft}px`,
+            top: `${lensTop}px`,
             backgroundColor: '#ECEFF3',
           }}
         >

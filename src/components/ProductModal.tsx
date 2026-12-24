@@ -217,43 +217,16 @@ export default function ProductModal({
               {product.name}
             </h1>
 
-            {/* 3. Price Row + Live Stock Pill */}
-            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:mt-3">
-              <div className="flex flex-wrap items-baseline gap-1.5 sm:gap-2">
-                <span className="font-display text-[20px] leading-none font-extrabold tracking-tight text-[#141D2B] tabular-nums sm:text-3xl">
-                  {formatBDT(price)}
-                </span>
-                {compare && compare > price && (
-                  <span className="text-xs text-[#8A95A5] line-through tabular-nums sm:text-base">
-                    {formatBDT(compare)}
-                  </span>
-                )}
-              </div>
-
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold sm:border-0 sm:px-2.5 sm:py-1 sm:text-xs ${
-                  stock === 0
-                    ? 'border-red-100 bg-red-50 text-red-600'
-                    : stock <= 3
-                      ? 'border-orange-200/80 bg-[#FFF4EC] text-[#D96314]'
-                      : 'border-emerald-200/70 bg-emerald-50 text-emerald-700'
-                }`}
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    stock === 0
-                      ? 'bg-red-500'
-                      : stock <= 3
-                        ? 'bg-[#F98636]'
-                        : 'bg-emerald-500'
-                  }`}
-                />
-                {stock === 0
-                  ? 'Out of stock'
-                  : stock <= 3
-                    ? `Only ${stock} left`
-                    : `${stock} in stock`}
+            {/* 3. Price Row */}
+            <div className="mt-1.5 flex flex-wrap items-baseline gap-1.5 sm:mt-3 sm:gap-2">
+              <span className="font-display text-[20px] leading-none font-extrabold tracking-tight text-[#141D2B] tabular-nums sm:text-3xl">
+                {formatBDT(price)}
               </span>
+              {compare && compare > price && (
+                <span className="text-xs text-[#8A95A5] line-through tabular-nums sm:text-base">
+                  {formatBDT(compare)}
+                </span>
+              )}
             </div>
 
             {/* 4. Color Selector */}
@@ -261,12 +234,6 @@ export default function ProductModal({
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] font-semibold text-[#141D2B] sm:text-xs">
                 <span className="min-w-0 break-words">
                   Color: <span className="font-medium text-[#526075]">{activeColorObj?.color}</span>
-                </span>
-                <span className="shrink-0 text-[10px] font-normal text-[#7B8798] tabular-nums sm:text-[11px]">
-                  {product.colors.length} {product.colors.length === 1 ? 'shade' : 'shades'} ·{' '}
-                  <span className={activeColorObj?.totalStock ? 'font-semibold text-emerald-700' : 'font-medium text-red-500'}>
-                    {activeColorObj?.totalStock ? `${activeColorObj.totalStock} pcs` : 'Sold out'}
-                  </span>
                 </span>
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5 sm:mt-2 sm:gap-2.5">
@@ -325,24 +292,30 @@ export default function ProductModal({
                           setSelectedSize(variant.size);
                           setQty(1);
                         }}
-                        className={`relative flex min-w-[48px] max-w-full flex-col items-center justify-center overflow-hidden rounded-[9px] border px-2 py-1 leading-none transition-all duration-150 shrink-0 active:scale-[0.95] sm:min-w-[60px] sm:rounded-[10px] sm:px-3 sm:py-2 ${
+                        className={`relative flex min-w-[50px] max-w-full flex-col items-center justify-center rounded-xl border px-2.5 py-1.5 leading-none transition-all duration-150 shrink-0 active:scale-[0.95] sm:min-w-[62px] sm:px-3 sm:py-2 ${
                           out
-                            ? 'cursor-not-allowed border-dashed border-[#D8DFE8] bg-[#F4F6F9] text-[#9AA5B4]'
+                            ? 'cursor-not-allowed border-dashed border-[#DCE2EB] bg-[#F4F6F9] text-[#A0ABB8]'
                             : active
-                              ? 'border-[#141D2B] bg-gradient-to-b from-[#1E2A3D] to-[#0F172A] text-white shadow-[0_4px_12px_rgba(20,29,43,0.22)]'
-                              : 'border-[#DCE2EB] bg-white text-[#141D2B] shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-[#F98636] hover:bg-[#FFFBF7]'
+                              ? 'border-[#F98636] bg-gradient-to-b from-[#1F2C40] to-[#101826] text-white ring-2 ring-[#F98636]/25 shadow-[0_6px_16px_rgba(20,29,43,0.22)]'
+                              : 'border-[#E2E8F0] bg-[#FAFBFD] text-[#141D2B] shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-[#F98636]/75 hover:bg-[#FFF9F4]'
                         }`}
                         title={out ? `${variant.size} — Sold out` : `${variant.size} — ${variant.stock} available`}
                       >
+                        {active && !out && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-[#F98636] shadow-[0_0_6px_rgba(249,134,54,0.85)]"
+                          />
+                        )}
                         <span className={`max-w-full break-words text-center text-[11px] font-bold tracking-wide sm:text-xs ${out ? 'line-through decoration-[#B0BAC7]' : ''}`}>
                           {variant.size}
                         </span>
                         <span
                           className={`mt-1 font-mono text-[8.5px] font-semibold tracking-tight tabular-nums sm:text-[9.5px] ${
                             out
-                              ? 'text-[#9AA5B4]'
+                              ? 'text-[#A0ABB8]'
                               : active
-                                ? 'text-[#FDB378]'
+                                ? 'text-[#FDB882]'
                                 : variant.stock <= 3
                                   ? 'text-[#DF6717]'
                                   : 'text-emerald-700'
@@ -350,12 +323,6 @@ export default function ProductModal({
                         >
                           {out ? 'Out' : `${variant.stock} left`}
                         </span>
-                        {active && !out && (
-                          <span
-                            aria-hidden="true"
-                            className="absolute inset-x-2 bottom-0 h-[2px] rounded-t-full bg-[#F98636]"
-                          />
-                        )}
                       </button>
                     );
                   })}

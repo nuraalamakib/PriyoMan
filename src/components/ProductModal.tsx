@@ -182,14 +182,14 @@ export default function ProductModal({
 
             {/* Top-left subtle discount / badge pill */}
             {(savings > 0 || product.badge) && (
-              <div className="pointer-events-none absolute top-3 left-3 z-10 flex items-center gap-1.5 sm:top-4 sm:left-4">
+              <div className="pointer-events-none absolute top-2 left-2 z-10 flex items-center gap-1 opacity-75 sm:top-4 sm:left-4 sm:gap-1.5 sm:opacity-100">
                 {product.badge && (
-                  <span className="rounded-md bg-[#141D2B]/90 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white shadow-xs backdrop-blur-xs">
+                  <span className="rounded bg-[#141D2B]/85 px-1.5 py-[2px] text-[8.5px] leading-tight font-bold tracking-wide text-white shadow-xs backdrop-blur-xs sm:rounded-md sm:bg-[#141D2B]/90 sm:px-2 sm:py-0.5 sm:text-[10px]">
                     {product.badge}
                   </span>
                 )}
                 {savings > 0 && (
-                  <span className="rounded-md bg-[#F98636] px-2 py-0.5 text-[10px] font-extrabold text-[#0E1520] shadow-xs">
+                  <span className="rounded bg-[#F98636]/90 px-1.5 py-[2px] text-[8.5px] leading-tight font-extrabold text-[#0E1520] shadow-xs sm:rounded-md sm:bg-[#F98636] sm:px-2 sm:py-0.5 sm:text-[10px]">
                     -{savings}%
                   </span>
                 )}

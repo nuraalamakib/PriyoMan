@@ -182,8 +182,8 @@ export default function ZoomableImage({
 
       {/* Subtle Hold-to-Zoom Hint Badge (hides cleanly while pressing) */}
       {!isPressing && (
-        <div className="pointer-events-none absolute right-2.5 bottom-2.5 z-10 inline-flex items-center gap-1 rounded-full border border-white/80 bg-white/92 px-2.5 py-1 text-[10px] font-semibold text-[#141D2B] shadow-xs backdrop-blur-xs">
-          <ZoomIn className="h-3 w-3 shrink-0 text-[#E26E1F]" />
+        <div className="pointer-events-none absolute right-2 bottom-2 z-10 inline-flex items-center gap-1 rounded-full border border-white/70 bg-white/80 px-1.5 py-0.5 text-[8.5px] leading-tight font-semibold text-[#141D2B] opacity-75 shadow-xs backdrop-blur-xs sm:right-2.5 sm:bottom-2.5 sm:border-white/80 sm:bg-white/92 sm:px-2.5 sm:py-1 sm:text-[10px] sm:opacity-100">
+          <ZoomIn className="h-2.5 w-2.5 shrink-0 text-[#E26E1F] sm:h-3 sm:w-3" />
           <span>Hold to Zoom</span>
         </div>
       )}

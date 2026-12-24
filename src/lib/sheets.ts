@@ -1408,6 +1408,8 @@ function doGet(e) {
       delete pubSettings.adminAlertEmail;
       delete pubSettings.telegramBotToken;
       delete pubSettings.telegramChatId;
+      delete pubSettings.callmebotPhone;
+      delete pubSettings.callmebotApiKey;
       out.settings = pubSettings;
     }
 
@@ -1482,7 +1484,8 @@ function doPost(e) {
         o.note || '',
         paymentStatus,
         "'" + orderDate,
-        "'" + orderTime
+        "'" + orderTime,
+        o.customerEmail || ''
       ];
 
       // ALWAYS place newest order at the TOP (Row 2)!
@@ -1558,11 +1561,18 @@ function doPost(e) {
       // Immediately refresh website cache so next visitor sees updated stock
       clearWebsiteCache_();
 
-      // 100% FREE automatic admin order alert (Gmail HTML email + optional Telegram phone alert)
+      // 100% FREE automatic admin order alert (Gmail HTML email + Telegram + optional CallMeBot WhatsApp!)
       try {
-        sendOrderAlerts_(ss, o, itemsText, profit);
+        sendOrderAlerts_(ss, o, itemsText, profit, orderDate, orderTime);
       } catch (alertErr) {
         Logger.log('Order alert failed: ' + alertErr);
+      }
+
+      // 100% FREE automatic customer Gmail Order Receipt / Memo (only if customer provided email)
+      try {
+        sendCustomerReceiptEmail_(ss, o, orderDate, orderTime, paymentStatus);
+      } catch (custEmailErr) {
+        Logger.log('Customer receipt email failed: ' + custEmailErr);
       }
 
       return ContentService
@@ -1626,6 +1636,10 @@ function ensureOrdersPaymentCol_(sheet) {
     sheet.getRange(1, 22).setValue('OrderTime (সময় - ১২ ঘণ্টা)')
       .setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
   }
+  if (sheet.getLastColumn() < 23 || !String(sheet.getRange(1, 23).getValue() || '').trim()) {
+    sheet.getRange(1, 23).setValue('CustomerEmail (ক্রেতার ইমেইল)')
+      .setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
+  }
 }
 
 function ensurePromoTargetSkuCol_(sheet) {
@@ -1644,9 +1658,9 @@ function createOrdersSheet_(ss) {
     'PaymentMethod (পেমেন্ট)','TrxID (ট্রানজেকশন আইডি)','Items (পণ্য তালিকা)',
     'Subtotal (মোট দাম)','PromoCode (কোড)','Discount (ছাড়)','DeliveryFee (ডেলিভারি চার্জ)',
     'TotalPayable (মোট বিল)','ProductCost (কেনা খরচ)','NetProfit (লাভ)','Note (নোট)',
-    'PaymentStatus (পেমেন্ট অবস্থা)','OrderDate (অর্ডার তারিখ)','OrderTime (সময় - ১২ ঘণ্টা)'
+    'PaymentStatus (পেমেন্ট অবস্থা)','OrderDate (অর্ডার তারিখ)','OrderTime (সময় - ১২ ঘণ্টা)','CustomerEmail (ক্রেতার ইমেইল)'
   ]);
-  sheet.getRange('A1:V1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
+  sheet.getRange('A1:W1').setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
   sheet.setFrozenRows(1);
   sheet.setRowHeight(1, 44);
   return sheet;
@@ -1665,11 +1679,11 @@ function createOrderSearchSheet_(ss) {
   s.getRange('E2').setFormula('=IF(OR(A5="",A5="No matching order found"),0,COUNTA(A5:A))').setFontWeight('bold').setFontSize(11).setFontColor('#E26E1F');
   s.getRange('F2:J2').merge().setValue('Tip: খালি রাখলে সর্বশেষ ৫০টি অর্ডার দেখাবে। নাম্বারের শেষের ৪ ডিজিট বা তারিখ লিখলেও খুঁজে পাবেন।').setFontColor('#5B6472').setFontSize(10);
 
-  s.getRange('A4:V4').setFormula('=Orders!A1:V1')
+  s.getRange('A4:W4').setFormula('=Orders!A1:W1')
     .setFontWeight('bold').setBackground('#141D2B').setFontColor('#FFFFFF').setWrap(true);
   s.setRowHeight(4, 40);
 
-  var formula = '=IF(TRIM(B2)="", IFERROR(ARRAY_CONSTRAIN(Orders!A2:V,50,22),""), IFERROR(FILTER(Orders!A2:V, ' +
+  var formula = '=IF(TRIM(B2)="", IFERROR(ARRAY_CONSTRAIN(Orders!A2:W,50,23),""), IFERROR(FILTER(Orders!A2:W, ' +
     'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!B2:B))) + ' +
     'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!C2:C))) + ' +
     'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!D2:D))) + ' +
@@ -1680,7 +1694,8 @@ function createOrderSearchSheet_(ss) {
     'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!J2:J))) + ' +
     'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!K2:K))) + ' +
     'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!T2:T))) + ' +
-    'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!U2:U))) > 0), "No matching order found"))';
+    'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!U2:U))) + ' +
+    'ISNUMBER(SEARCH(TRIM(B2), TO_TEXT(Orders!W2:W))) > 0), "No matching order found"))';
   s.getRange('A5').setFormula(formula);
   s.setFrozenRows(4);
   s.setColumnWidth(1, 140);
@@ -1693,6 +1708,7 @@ function createOrderSearchSheet_(ss) {
   s.setColumnWidth(20, 130);
   s.setColumnWidth(21, 125);
   s.setColumnWidth(22, 115);
+  s.setColumnWidth(23, 210);
 }
 
 function createGuideSheet_(ss) {
@@ -1745,7 +1761,7 @@ function applyEasyDropdowns_() {
       .setAllowInvalid(true).build();
     orders.getRange('C2:C2000').setDataValidation(statusRule);
     orders.getRange('T2:T2000').setDataValidation(payRule);
-    orders.getRange('A1:V1').setWrap(true);
+    orders.getRange('A1:W1').setWrap(true);
     orders.setRowHeight(1, 44);
     orders.setColumnWidth(1, 138);
     orders.setColumnWidth(2, 130);
@@ -1757,6 +1773,7 @@ function applyEasyDropdowns_() {
     orders.setColumnWidth(20, 130);
     orders.setColumnWidth(21, 125);
     orders.setColumnWidth(22, 115);
+    orders.setColumnWidth(23, 210);
 
     var rules = [];
     var statusRange = orders.getRange('C2:C2000');
@@ -2038,6 +2055,8 @@ function setupPriyoManSheet() {
   ensureSettingRow_(settings, 'adminAlertEmail', 'priyomanfashionbrand21@gmail.com');
   ensureSettingRow_(settings, 'telegramBotToken', '');
   ensureSettingRow_(settings, 'telegramChatId', '');
+  ensureSettingRow_(settings, 'callmebotPhone', '');
+  ensureSettingRow_(settings, 'callmebotApiKey', '');
 
   // 8. Automatic Business Hisab Dashboard Tab
   var dash = ss.getSheetByName('Dashboard') || ss.insertSheet('Dashboard', 0);
@@ -2097,11 +2116,23 @@ function escapeHtml_(str) {
     .replace(/'/g, '&#39;');
 }
 
-function sendOrderAlerts_(ss, o, itemsText, profit) {
+function sendOrderAlerts_(ss, o, itemsText, profit, orderDate, orderTime) {
   var cfg = readKeyValues_(ss.getSheetByName('Settings'));
   var brand = String(cfg.brandName || 'PriyoMan');
   var cleanPhone = String(o.phone || '').replace(/\\D/g, '');
-  var waCustomer = cleanPhone ? 'https://wa.me/' + cleanPhone : '';
+  var nowAlert = new Date();
+  var alertDate = orderDate || o.orderDate || Utilities.formatDate(nowAlert, 'Asia/Dhaka', 'dd MMM yyyy');
+  var alertTime = orderTime || o.orderTime || Utilities.formatDate(nowAlert, 'Asia/Dhaka', 'hh:mm a');
+  var customerEmail = String(o.customerEmail || '').trim();
+  var waReplyMsg =
+    'Assalamu Alaikum ' + (o.customerName || 'Customer') + '\\n' +
+    'Thank you for ordering from ' + brand + '!\\n' +
+    'Order ID: ' + (o.orderId || '-') + '\\n' +
+    'Date: ' + alertDate + ' | Time: ' + alertTime + '\\n' +
+    'Items: ' + itemsText + '\\n' +
+    'Total: Tk ' + Number(o.total || 0) + ' (' + (o.paymentMethod || 'COD') + ')\\n' +
+    'Address: ' + (o.address || '-') + ', ' + (o.city || '-');
+  var waCustomer = cleanPhone ? 'https://wa.me/' + cleanPhone + '?text=' + encodeURIComponent(waReplyMsg) : '';
   var sheetUrl = ss.getUrl();
 
   // 1) FREE Gmail HTML Alert (built-in MailApp, up to 100 free alerts/day!)
@@ -2121,11 +2152,12 @@ function sendOrderAlerts_(ss, o, itemsText, profit) {
       '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #e5e9f0;border-radius:12px;overflow:hidden;">' +
         '<div style="background:#141D2B;color:#ffffff;padding:16px 20px;">' +
           '<h2 style="margin:0;font-size:18px;">' + escapeHtml_(brand) + ' — New Order Alert!</h2>' +
-          '<p style="margin:4px 0 0;color:#F98636;font-size:13px;font-weight:bold;">Order ID: ' + escapeHtml_(o.orderId || '-') + '</p>' +
+          '<p style="margin:4px 0 0;color:#F98636;font-size:13px;font-weight:bold;">Order ID: ' + escapeHtml_(o.orderId || '-') + ' · ' + escapeHtml_(alertDate) + ' (' + escapeHtml_(alertTime) + ')</p>' +
         '</div>' +
         '<div style="padding:18px 20px;color:#141D2B;font-size:13px;line-height:1.5;">' +
           '<p style="margin:0 0 8px;"><strong>Customer:</strong> ' + escapeHtml_(o.customerName || '-') + '</p>' +
           '<p style="margin:0 0 8px;"><strong>Phone:</strong> <a href="tel:' + escapeHtml_(o.phone || '') + '">' + escapeHtml_(o.phone || '-') + '</a></p>' +
+          (customerEmail ? '<p style="margin:0 0 8px;"><strong>Gmail:</strong> ' + escapeHtml_(customerEmail) + ' <span style="color:#059669;font-size:11px;font-weight:bold;">(Auto memo sent)</span></p>' : '') +
           '<p style="margin:0 0 8px;"><strong>Location:</strong> ' + escapeHtml_(o.city || '-') + ' (' + escapeHtml_(o.deliveryZone || '-') + ')</p>' +
           '<p style="margin:0 0 8px;"><strong>Address:</strong> ' + escapeHtml_(o.address || '-') + '</p>' +
           '<p style="margin:0 0 8px;"><strong>Payment:</strong> ' + escapeHtml_(o.paymentMethod || 'COD') + (o.trxId ? ' | TrxID: ' + escapeHtml_(o.trxId) : '') + '</p>' +
@@ -2140,15 +2172,17 @@ function sendOrderAlerts_(ss, o, itemsText, profit) {
             '<div style="margin-top:2px;font-size:12px;color:#059669;font-weight:bold;">Estimated Profit: ৳' + Number(profit || 0) + '</div>' +
           '</div>' +
           '<div style="margin-top:16px;">' +
-            (waCustomer ? '<a href="' + waCustomer + '" style="display:inline-block;background:#16a34a;color:#fff;padding:9px 14px;border-radius:6px;text-decoration:none;font-weight:bold;margin-right:8px;">Message on WhatsApp</a>' : '') +
+            (waCustomer ? '<a href="' + waCustomer + '" style="display:inline-block;background:#16a34a;color:#fff;padding:9px 14px;border-radius:6px;text-decoration:none;font-weight:bold;margin-right:8px;">Send Memo on WhatsApp</a>' : '') +
             '<a href="' + sheetUrl + '" style="display:inline-block;background:#141D2B;color:#fff;padding:9px 14px;border-radius:6px;text-decoration:none;font-weight:bold;">Open Google Sheet</a>' +
           '</div>' +
         '</div>' +
       '</div>';
 
     var plainBody = brand + ' New Order: ' + (o.orderId || '') + '\\n' +
+      'Date: ' + alertDate + ' | Time (12h): ' + alertTime + '\\n' +
       'Customer: ' + (o.customerName || '') + '\\n' +
       'Phone: ' + (o.phone || '') + '\\n' +
+      (customerEmail ? 'Gmail: ' + customerEmail + '\\n' : '') +
       'Address: ' + (o.address || '') + ', ' + (o.city || '') + '\\n' +
       'Payment: ' + (o.paymentMethod || 'COD') + (o.trxId ? ' (' + o.trxId + ')' : '') + '\\n' +
       'Items: ' + itemsText + '\\n' +
@@ -2160,48 +2194,169 @@ function sendOrderAlerts_(ss, o, itemsText, profit) {
       to: adminEmail,
       subject: subject,
       body: plainBody,
-      htmlBody: htmlBody
+      htmlBody: htmlBody,
+      name: brand
     });
   }
+
+  var shortAlertText =
+    '🛍️ ' + brand + ' — NEW ORDER!\\n' +
+    'ID: ' + (o.orderId || '-') + '\\n' +
+    'Date: ' + alertDate + ' | ' + alertTime + '\\n' +
+    'Customer: ' + (o.customerName || '-') + '\\n' +
+    'Phone: ' + (o.phone || '-') + '\\n' +
+    (customerEmail ? 'Gmail: ' + customerEmail + '\\n' : '') +
+    'Location: ' + (o.city || '-') + '\\n' +
+    'Address: ' + (o.address || '-') + '\\n' +
+    'Payment: ' + (o.paymentMethod || 'COD') + (o.trxId ? ' (' + o.trxId + ')' : '') + '\\n' +
+    'Items: ' + itemsText + '\\n' +
+    'Total: ৳' + Number(o.total || 0) + ' (Profit: ৳' + Number(profit || 0) + ')' +
+    (waCustomer ? '\\nWhatsApp: https://wa.me/' + cleanPhone : '');
 
   // 2) Optional FREE Telegram Instant Phone Push Alert (100% free & unlimited!)
   var tgToken = String(cfg.telegramBotToken || '').trim();
   var tgChatId = String(cfg.telegramChatId || '').trim();
   if (tgToken && tgChatId) {
-    var tgText =
-      '🛍️ ' + brand + ' — NEW ORDER!\\n' +
-      'ID: ' + (o.orderId || '-') + '\\n' +
-      'Customer: ' + (o.customerName || '-') + '\\n' +
-      'Phone: ' + (o.phone || '-') + '\\n' +
-      'Location: ' + (o.city || '-') + '\\n' +
-      'Address: ' + (o.address || '-') + '\\n' +
-      'Payment: ' + (o.paymentMethod || 'COD') + (o.trxId ? ' (' + o.trxId + ')' : '') + '\\n' +
-      'Items: ' + itemsText + '\\n' +
-      'Total: ৳' + Number(o.total || 0) + ' (Profit: ৳' + Number(profit || 0) + ')' +
-      (waCustomer ? '\\nWhatsApp: ' + waCustomer : '');
-
     UrlFetchApp.fetch('https://api.telegram.org/bot' + encodeURIComponent(tgToken) + '/sendMessage', {
       method: 'post',
       contentType: 'application/json',
       payload: JSON.stringify({
         chat_id: tgChatId,
-        text: tgText,
+        text: shortAlertText,
         disable_web_page_preview: true
       }),
       muteHttpExceptions: true
     });
   }
+
+  // 3) Optional FREE WhatsApp Alert to Owner via CallMeBot (leave blank to disable)
+  var cbPhone = String(cfg.callmebotPhone || '').replace(/\\D/g, '');
+  var cbKey = String(cfg.callmebotApiKey || '').trim();
+  if (cbPhone && cbKey) {
+    var cbUrl = 'https://api.callmebot.com/whatsapp.php?phone=' + encodeURIComponent(cbPhone) +
+      '&text=' + encodeURIComponent(shortAlertText) +
+      '&apikey=' + encodeURIComponent(cbKey);
+    UrlFetchApp.fetch(cbUrl, { muteHttpExceptions: true });
+  }
+}
+
+function sendCustomerReceiptEmail_(ss, o, orderDate, orderTime, paymentStatus) {
+  var toEmail = String(o.customerEmail || '').trim();
+  if (!toEmail || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(toEmail)) return;
+
+  var cfg = readKeyValues_(ss.getSheetByName('Settings'));
+  var brand = String(cfg.brandName || 'PriyoMan');
+  var tagline = String(cfg.tagline || 'Wear Your Confidence');
+  var replyEmail = String(cfg.adminAlertEmail || cfg.email || '').trim();
+  var shopPhone = String(cfg.phoneDisplay || '+880 1604-340801');
+  var shopWaDigits = String(cfg.whatsapp || '8801604340801').replace(/\\D/g, '');
+  var shopAddress = String(cfg.address || 'Rahim Mansion, Ground Floor, Ideal School Road, Bhairab Bazar, Bangladesh');
+  var zoneLabel = String(o.deliveryZone || '') === 'inside_bhairab' ? 'Inside Bhairab' : 'Outside Bhairab';
+
+  var subject = brand + ' Order Receipt — ' + (o.orderId || '');
+  var itemsRows = (o.items || []).map(function(i) {
+    var lineTotal = Number(i.price || 0) * Number(i.quantity || 1);
+    return '<tr>' +
+      '<td style="padding:8px;border-bottom:1px solid #eef1f5;">' + escapeHtml_(i.name) +
+        '<div style="font-size:11px;color:#64748b;">Size: ' + escapeHtml_(i.size) + ' · Color: ' + escapeHtml_(i.color) + '</div>' +
+      '</td>' +
+      '<td style="padding:8px;border-bottom:1px solid #eef1f5;text-align:center;">' + Number(i.quantity || 1) + '</td>' +
+      '<td style="padding:8px;border-bottom:1px solid #eef1f5;text-align:right;font-weight:bold;">৳' + lineTotal + '</td>' +
+    '</tr>';
+  }).join('');
+
+  var discountRow = Number(o.discount || 0) > 0
+    ? '<div style="color:#047857;margin-top:3px;">Discount' + (o.promoCode ? ' (' + escapeHtml_(o.promoCode) + ')' : '') + ': <strong>-৳' + Number(o.discount || 0) + '</strong></div>'
+    : '';
+
+  var htmlBody =
+    '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #e5e9f0;border-radius:12px;overflow:hidden;background:#ffffff;">' +
+      '<div style="background:#141D2B;color:#ffffff;padding:20px 22px;">' +
+        '<div style="font-size:20px;font-weight:bold;">' + escapeHtml_(brand) + '</div>' +
+        '<div style="font-size:12px;color:#cbd5e1;margin-top:2px;">' + escapeHtml_(tagline) + ' · Official Order Memo</div>' +
+        '<div style="margin-top:10px;display:inline-block;background:#F98636;color:#0E1520;font-size:12px;font-weight:bold;padding:4px 10px;border-radius:6px;">Order ID: ' + escapeHtml_(o.orderId || '-') + '</div>' +
+      '</div>' +
+      '<div style="padding:20px 22px;color:#141D2B;font-size:13px;line-height:1.55;">' +
+        '<p style="margin:0 0 12px;">Assalamu Alaikum <strong>' + escapeHtml_(o.customerName || 'Customer') + '</strong>,<br/>Thank you for ordering from ' + escapeHtml_(brand) + '! Here is your order memo:</p>' +
+        '<table style="width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:14px;font-size:12px;">' +
+          '<tr>' +
+            '<td style="padding:9px 12px;border-right:1px solid #e2e8f0;width:50%;"><strong>Order Date:</strong><br/>' + escapeHtml_(orderDate || '-') + '</td>' +
+            '<td style="padding:9px 12px;width:50%;"><strong>Time (12h):</strong><br/>' + escapeHtml_(orderTime || '-') + '</td>' +
+          '</tr>' +
+        '</table>' +
+        '<div style="background:#f6f7f9;border-radius:8px;padding:12px;font-size:12px;color:#334155;margin-bottom:14px;">' +
+          '<div><strong style="color:#141D2B;">Phone:</strong> ' + escapeHtml_(o.phone || '-') + '</div>' +
+          '<div><strong style="color:#141D2B;">Address:</strong> ' + escapeHtml_(o.address || '-') + ', ' + escapeHtml_(o.city || '-') + '</div>' +
+          '<div><strong style="color:#141D2B;">Delivery Zone:</strong> ' + escapeHtml_(zoneLabel) + '</div>' +
+          '<div><strong style="color:#141D2B;">Payment:</strong> ' + escapeHtml_(o.paymentMethod || 'COD') + (o.trxId ? ' (TrxID: ' + escapeHtml_(o.trxId) + ')' : '') + ' · ' + escapeHtml_(paymentStatus || 'Unpaid') + '</div>' +
+          (o.note ? '<div><strong style="color:#141D2B;">Note:</strong> ' + escapeHtml_(o.note) + '</div>' : '') +
+        '</div>' +
+        '<table style="width:100%;border-collapse:collapse;margin-bottom:14px;font-size:12px;">' +
+          '<thead><tr style="background:#141D2B;color:#ffffff;"><th style="padding:8px;text-align:left;">Item</th><th style="padding:8px;text-align:center;">Qty</th><th style="padding:8px;text-align:right;">Total</th></tr></thead>' +
+          '<tbody>' + itemsRows + '</tbody>' +
+        '</table>' +
+        '<div style="background:#fff7f0;border:1px solid #f5cfb0;border-radius:8px;padding:12px;font-size:13px;">' +
+          '<div>Subtotal: <strong>৳' + Number(o.subtotal || 0) + '</strong></div>' +
+          discountRow +
+          '<div style="margin-top:3px;">Delivery (' + escapeHtml_(zoneLabel) + '): <strong>' + (Number(o.deliveryFee || 0) === 0 ? 'Free' : '৳' + Number(o.deliveryFee || 0)) + '</strong></div>' +
+          '<div style="margin-top:8px;padding-top:8px;border-top:1px solid #f5cfb0;font-size:17px;font-weight:bold;color:#141D2B;">Total Payable: ৳' + Number(o.total || 0) + '</div>' +
+        '</div>' +
+        '<div style="margin-top:14px;font-size:11px;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;padding:8px 10px;border-radius:6px;">' +
+          'কোন কারণে প্রোডাক্ট রিটার্ন করতে চাইলে ডেলিভারি চার্জ দিয়ে রিটার্ন করতে হবে।' +
+        '</div>' +
+        '<div style="margin-top:16px;">' +
+          '<a href="https://wa.me/' + shopWaDigits + '?text=' + encodeURIComponent('Hi ' + brand + ', I have a question about order ' + (o.orderId || '')) + '" style="display:inline-block;background:#16a34a;color:#ffffff;padding:9px 14px;border-radius:6px;text-decoration:none;font-weight:bold;font-size:12px;">Contact on WhatsApp</a>' +
+        '</div>' +
+        '<div style="margin-top:18px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;">' +
+          '<strong>' + escapeHtml_(brand) + '</strong> · ' + escapeHtml_(shopPhone) + '<br/>' + escapeHtml_(shopAddress) +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
+  var itemsPlain = (o.items || []).map(function(i) {
+    return '- ' + i.name + ' (' + i.size + ', ' + i.color + ') x' + i.quantity + ' = Tk ' + (Number(i.price || 0) * Number(i.quantity || 1));
+  }).join('\\n');
+
+  var plainBody = brand + ' — Official Order Memo\\n' +
+    'Order ID: ' + (o.orderId || '-') + '\\n' +
+    'Order Date: ' + (orderDate || '-') + '\\n' +
+    'Order Time (12h): ' + (orderTime || '-') + '\\n\\n' +
+    'Customer: ' + (o.customerName || '-') + '\\n' +
+    'Phone: ' + (o.phone || '-') + '\\n' +
+    'Address: ' + (o.address || '-') + ', ' + (o.city || '-') + '\\n' +
+    'Payment: ' + (o.paymentMethod || 'COD') + (o.trxId ? ' (TrxID: ' + o.trxId + ')' : '') + ' | ' + (paymentStatus || 'Unpaid') + '\\n\\n' +
+    'Items:\\n' + itemsPlain + '\\n\\n' +
+    'Subtotal: Tk ' + Number(o.subtotal || 0) + '\\n' +
+    (Number(o.discount || 0) > 0 ? 'Discount: -Tk ' + Number(o.discount || 0) + '\\n' : '') +
+    'Delivery (' + zoneLabel + '): Tk ' + Number(o.deliveryFee || 0) + '\\n' +
+    'Total Payable: Tk ' + Number(o.total || 0) + '\\n\\n' +
+    'Need help? WhatsApp: https://wa.me/' + shopWaDigits + '\\n' +
+    shopAddress;
+
+  var mailOptions = {
+    to: toEmail,
+    subject: subject,
+    body: plainBody,
+    htmlBody: htmlBody,
+    name: brand
+  };
+  if (replyEmail) mailOptions.replyTo = replyEmail;
+  MailApp.sendEmail(mailOptions);
 }
 
 function testOrderAlert() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var now = new Date();
+  var d = Utilities.formatDate(now, 'Asia/Dhaka', 'dd MMM yyyy');
+  var t = Utilities.formatDate(now, 'Asia/Dhaka', 'hh:mm a');
   var sample = {
     orderId: 'PM-TEST01',
     customerName: 'Test Customer',
     phone: '+8801604340801',
+    customerEmail: '',
     address: 'Rahim Mansion, Bhairab Bazar',
     city: 'Bhairab, Kishoreganj, Dhaka',
-    deliveryZone: 'Inside Bhairab',
+    deliveryZone: 'inside_bhairab',
     paymentMethod: 'COD',
     items: [{ name: 'Signature Fleece Hoodie', size: 'L', color: 'Black', quantity: 1, price: 1650 }],
     subtotal: 1650,
@@ -2210,6 +2365,6 @@ function testOrderAlert() {
     total: 1680,
     note: 'This is a test alert from PriyoMan!'
   };
-  sendOrderAlerts_(ss, sample, 'Signature Fleece Hoodie (L, Black) x1', 670);
+  sendOrderAlerts_(ss, sample, 'Signature Fleece Hoodie (L, Black) x1', 670, d, t);
 }
 `;

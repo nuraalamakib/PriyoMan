@@ -39,6 +39,69 @@ import { playErrorSound, playOrderSuccessSound, playSelectSound } from '../lib/s
 import { BdFlagIcon } from './PaymentIcons';
 import GarmentVisual from './GarmentVisual';
 
+function parseBangladeshPhone(raw: string): {
+  digitCount: number;
+  normalized: string;
+  isValid: boolean;
+  isTypingCode: boolean;
+  error: string;
+} {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) {
+    return { digitCount: 0, normalized: '', isValid: false, isTypingCode: false, error: '' };
+  }
+  if (digits === '8' || digits === '88' || digits === '880') {
+    return { digitCount: 0, normalized: '', isValid: false, isTypingCode: true, error: 'Enter 10 digits after +880' };
+  }
+
+  let local = digits;
+  if (local.startsWith('880')) {
+    local = local.slice(3);
+  } else if (local.startsWith('88') && local.length > 10) {
+    local = local.slice(2);
+  }
+  if (local.length > 0 && !local.startsWith('0')) {
+    local = `0${local}`;
+  }
+
+  const digitCount = local.length;
+  if (!/^01[3-9]/.test(local) && local.length >= 3) {
+    return {
+      digitCount,
+      normalized: '',
+      isValid: false,
+      isTypingCode: false,
+      error: 'Start with 013–019 (e.g. 017XXXXXXXX)',
+    };
+  }
+  if (local.length === 11 && /^01[3-9]\d{8}$/.test(local)) {
+    return {
+      digitCount: 11,
+      normalized: `+88${local}`,
+      isValid: true,
+      isTypingCode: false,
+      error: '',
+    };
+  }
+  if (local.length > 11) {
+    return {
+      digitCount,
+      normalized: '',
+      isValid: false,
+      isTypingCode: false,
+      error: 'Bangladesh number must be 11 digits (01...) or +880 + 10 digits.',
+    };
+  }
+  const left = 11 - local.length;
+  return {
+    digitCount,
+    normalized: '',
+    isValid: false,
+    isTypingCode: false,
+    error: `${left} more digit${left === 1 ? '' : 's'} needed`,
+  };
+}
+
 interface CartDrawerProps {
   open: boolean;
   initialStep?: 'bag' | 'checkout';
@@ -82,6 +145,7 @@ export default function CartDrawer({
 
   // Contact & Personal Info (clean Bangladesh Checkout structure)
   const [phone, setPhone] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [address, setAddress] = useState('');
   const [division, setDivision] = useState('');
@@ -126,6 +190,8 @@ export default function CartDrawer({
     }
   }, [area, district]);
 
+  const phoneStatus = useMemo(() => parseBangladeshPhone(phone), [phone]);
+
   if (!open) return null;
 
   const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
@@ -169,10 +235,19 @@ export default function CartDrawer({
   const handlePlaceOrder = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitError('');
-    const digitsPhone = phone.replace(/\D/g, '');
-    if (digitsPhone.length < 10) {
+    if (!phoneStatus.isValid) {
       playErrorSound();
-      setSubmitError('Please enter a valid Bangladesh mobile number (e.g. 01XXXXXXXXX).');
+      setSubmitError(
+        phoneStatus.error
+          ? `Invalid mobile number: ${phoneStatus.error}`
+          : 'Please enter a valid 11-digit Bangladesh mobile number (e.g. 017XXXXXXXX or +88017XXXXXXXX).'
+      );
+      return;
+    }
+    const trimmedEmail = customerEmail.trim();
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedEmail)) {
+      playErrorSound();
+      setSubmitError('Please enter a valid Gmail/email address or leave it blank.');
       return;
     }
     if (!customerName.trim() || !address.trim()) {
@@ -187,11 +262,7 @@ export default function CartDrawer({
     }
 
     setSubmitting(true);
-    const fullPhone = digitsPhone.startsWith('880')
-      ? `+${digitsPhone}`
-      : digitsPhone.startsWith('0')
-        ? `+88${digitsPhone}`
-        : `+880${digitsPhone}`;
+    const fullPhone = phoneStatus.normalized;
 
     const fullCity = [area && area !== 'Other' ? area : null, district, division]
       .filter(Boolean)
@@ -205,6 +276,7 @@ export default function CartDrawer({
       orderId,
       customerName: customerName.trim(),
       phone: fullPhone,
+      customerEmail: trimmedEmail || undefined,
       address: address.trim(),
       city: fullCity,
       deliveryZone,
@@ -357,6 +429,12 @@ export default function CartDrawer({
               {/* Customer & Delivery Details */}
               <div className="mt-3 rounded-xl bg-[#F6F7F9] p-3.5 text-xs text-[#465468] space-y-1">
                 <div><strong className="text-[#141D2B]">Phone:</strong> {confirmedOrder.phone}</div>
+                {confirmedOrder.customerEmail && (
+                  <div className="break-all">
+                    <strong className="text-[#141D2B]">Gmail:</strong> {confirmedOrder.customerEmail}{' '}
+                    <span className="font-semibold text-emerald-700">(memo sent)</span>
+                  </div>
+                )}
                 <div><strong className="text-[#141D2B]">Location:</strong> {confirmedOrder.city}</div>
                 <div><strong className="text-[#141D2B]">Address:</strong> {confirmedOrder.address}</div>
                 <div><strong className="text-[#141D2B]">Payment:</strong> {confirmedOrder.paymentMethod}{confirmedOrder.trxId ? ` (${confirmedOrder.trxId})` : ''}</div>
@@ -536,12 +614,25 @@ export default function CartDrawer({
                 </div>
               )}
 
-              {/* Card 1: Contact (Bangladesh flag +880) */}
+              {/* Card 1: Contact (Bangladesh flag +880 with 11-digit / +880 live counter) */}
               <div className="rounded-xl border border-[#E5E9F0] bg-white p-4 shadow-2xs">
                 <h3 className="font-display text-sm font-bold text-[#141D2B]">Contact</h3>
-                <label className="mt-3 mb-1.5 block text-xs font-semibold text-[#141D2B]">
-                  Phone number <span className="text-red-500">*</span>
-                </label>
+                <div className="mt-3 mb-1.5 flex items-center justify-between gap-2">
+                  <label className="block text-xs font-semibold text-[#141D2B]">
+                    Phone number <span className="text-red-500">*</span>
+                  </label>
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums ${
+                      phoneStatus.isValid
+                        ? 'bg-emerald-50 text-emerald-700'
+                        : phoneStatus.digitCount > 11
+                          ? 'bg-red-50 text-red-600'
+                          : 'bg-[#F1F5F9] text-[#526075]'
+                    }`}
+                  >
+                    {phoneStatus.digitCount}/11{phoneStatus.isValid ? ' ✓' : ''}
+                  </span>
+                </div>
                 <div className="flex gap-2">
                   <div className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-[#D5DCE6] bg-[#F8FAFC] px-2.5 text-xs font-semibold text-[#141D2B]">
                     <BdFlagIcon />
@@ -550,12 +641,38 @@ export default function CartDrawer({
                   <input
                     type="tel"
                     required
+                    inputMode="tel"
+                    autoComplete="tel"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="1XXXXXXXXX"
-                    className="h-11 min-w-0 flex-1 rounded-lg border border-[#D5DCE6] bg-white px-3 font-mono text-sm text-[#141D2B] focus:border-[#F98636] focus:outline-none focus:ring-2 focus:ring-[#F98636]/20"
+                    onChange={(e) => {
+                      const cleaned = e.target.value.replace(/[^\d+\s-]/g, '');
+                      setPhone(cleaned);
+                    }}
+                    placeholder="01XXXXXXXXX or 1XXXXXXXXX"
+                    className={`h-11 min-w-0 flex-1 rounded-lg border bg-white px-3 font-mono text-sm text-[#141D2B] focus:outline-none focus:ring-2 ${
+                      phone && phoneStatus.isValid
+                        ? 'border-emerald-400 focus:border-emerald-500 focus:ring-emerald-500/20'
+                        : phone && phoneStatus.digitCount > 11
+                          ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
+                          : 'border-[#D5DCE6] focus:border-[#F98636] focus:ring-[#F98636]/20'
+                    }`}
                   />
                 </div>
+                {phone.trim() && (
+                  <p
+                    className={`mt-1.5 text-[11px] font-medium ${
+                      phoneStatus.isValid
+                        ? 'text-emerald-700'
+                        : phoneStatus.digitCount > 11 || (!phoneStatus.isTypingCode && phoneStatus.error.startsWith('Start'))
+                          ? 'text-red-600'
+                          : 'text-[#6B778C]'
+                    }`}
+                  >
+                    {phoneStatus.isValid
+                      ? `Valid BD number: ${phoneStatus.normalized}`
+                      : phoneStatus.error}
+                  </p>
+                )}
               </div>
 
               {/* Card 2: Personal Info + Full Bangladesh Cascading Dropdowns */}
@@ -588,6 +705,25 @@ export default function CartDrawer({
                     placeholder="House, road, area..."
                     className="h-11 w-full rounded-lg border border-[#D5DCE6] bg-white px-3 text-sm focus:border-[#F98636] focus:outline-none focus:ring-2 focus:ring-[#F98636]/20"
                   />
+                </div>
+
+                {/* Optional Gmail for Automatic Order Memo / Receipt */}
+                <div>
+                  <label className="mb-1 flex items-center justify-between text-xs font-semibold text-[#141D2B]">
+                    <span>Gmail / Email</span>
+                    <span className="text-[10px] font-medium text-[#6B778C]">Optional</span>
+                  </label>
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    value={customerEmail}
+                    onChange={(e) => setCustomerEmail(e.target.value)}
+                    placeholder="example@gmail.com (for auto receipt)"
+                    className="h-11 w-full rounded-lg border border-[#D5DCE6] bg-white px-3 text-sm focus:border-[#F98636] focus:outline-none focus:ring-2 focus:ring-[#F98636]/20"
+                  />
+                  <p className="mt-1 text-[10.5px] leading-snug text-[#6B778C]">
+                    Order confirmation &amp; memo will be auto-sent to your Gmail (optional).
+                  </p>
                 </div>
 
                 {/* Division Dropdown (All 8 Divisions of Bangladesh) */}

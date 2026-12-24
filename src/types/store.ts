@@ -154,6 +154,7 @@ export interface OrderSubmission {
   orderId: string;
   customerName: string;
   phone: string;
+  customerEmail?: string;
   address: string;
   city: string;
   deliveryZone: DeliveryZone;

@@ -336,16 +336,24 @@ function doPost(e) {
       // Immediately refresh website cache so next visitor sees updated stock
       clearWebsiteCache_();
 
-      // 100% FREE automatic admin order alert (Gmail HTML email + Telegram + optional CallMeBot WhatsApp!)
+      // Build one clean PDF Order Memo/Receipt to attach for BOTH admin & customer emails
+      var pdfBlob = null;
       try {
-        sendOrderAlerts_(ss, o, itemsText, profit, orderDate, orderTime);
+        pdfBlob = buildOrderReceiptPdfBlob_(ss, o, orderDate, orderTime, paymentStatus);
+      } catch (pdfErr) {
+        Logger.log('Order receipt PDF generation failed: ' + pdfErr);
+      }
+
+      // 100% FREE automatic admin order alert (Gmail HTML email + PDF memo + Telegram + optional CallMeBot WhatsApp!)
+      try {
+        sendOrderAlerts_(ss, o, itemsText, profit, orderDate, orderTime, pdfBlob);
       } catch (alertErr) {
         Logger.log('Order alert failed: ' + alertErr);
       }
 
-      // 100% FREE automatic customer Gmail Order Receipt / Memo (only if customer provided email)
+      // 100% FREE automatic customer Gmail Order Receipt / PDF Memo (only if customer provided email)
       try {
-        sendCustomerReceiptEmail_(ss, o, orderDate, orderTime, paymentStatus);
+        sendCustomerReceiptEmail_(ss, o, orderDate, orderTime, paymentStatus, pdfBlob);
       } catch (custEmailErr) {
         Logger.log('Customer receipt email failed: ' + custEmailErr);
       }
@@ -891,7 +899,7 @@ function escapeHtml_(str) {
     .replace(/'/g, '&#39;');
 }
 
-function sendOrderAlerts_(ss, o, itemsText, profit, orderDate, orderTime) {
+function sendOrderAlerts_(ss, o, itemsText, profit, orderDate, orderTime, pdfBlob) {
   var cfg = readKeyValues_(ss.getSheetByName('Settings'));
   var brand = String(cfg.brandName || 'PriyoMan');
   var cleanPhone = String(o.phone || '').replace(/\D/g, '');
@@ -910,7 +918,7 @@ function sendOrderAlerts_(ss, o, itemsText, profit, orderDate, orderTime) {
   var waCustomer = cleanPhone ? 'https://wa.me/' + cleanPhone + '?text=' + encodeURIComponent(waReplyMsg) : '';
   var sheetUrl = ss.getUrl();
 
-  // 1) FREE Gmail HTML Alert (built-in MailApp, up to 100 free alerts/day!)
+  // 1) FREE Gmail HTML Alert + PDF Memo (reads admin email from Settings: adminAlertEmail or email)
   var emailFlag = String(cfg.orderAlertEmailEnabled || 'TRUE').trim().toUpperCase();
   var adminEmail = String(cfg.adminAlertEmail || cfg.email || '').trim();
   if (emailFlag !== 'FALSE' && adminEmail) {
@@ -932,7 +940,7 @@ function sendOrderAlerts_(ss, o, itemsText, profit, orderDate, orderTime) {
         '<div style="padding:18px 20px;color:#141D2B;font-size:13px;line-height:1.5;">' +
           '<p style="margin:0 0 8px;"><strong>Customer:</strong> ' + escapeHtml_(o.customerName || '-') + '</p>' +
           '<p style="margin:0 0 8px;"><strong>Phone:</strong> <a href="tel:' + escapeHtml_(o.phone || '') + '">' + escapeHtml_(o.phone || '-') + '</a></p>' +
-          (customerEmail ? '<p style="margin:0 0 8px;"><strong>Gmail:</strong> ' + escapeHtml_(customerEmail) + ' <span style="color:#059669;font-size:11px;font-weight:bold;">(Auto memo sent)</span></p>' : '') +
+          (customerEmail ? '<p style="margin:0 0 8px;"><strong>Gmail:</strong> ' + escapeHtml_(customerEmail) + ' <span style="color:#059669;font-size:11px;font-weight:bold;">(Auto PDF memo sent)</span></p>' : '') +
           '<p style="margin:0 0 8px;"><strong>Location:</strong> ' + escapeHtml_(o.city || '-') + ' (' + escapeHtml_(o.deliveryZone || '-') + ')</p>' +
           '<p style="margin:0 0 8px;"><strong>Address:</strong> ' + escapeHtml_(o.address || '-') + '</p>' +
           '<p style="margin:0 0 8px;"><strong>Payment:</strong> ' + escapeHtml_(o.paymentMethod || 'COD') + (o.trxId ? ' | TrxID: ' + escapeHtml_(o.trxId) : '') + '</p>' +
@@ -946,6 +954,7 @@ function sendOrderAlerts_(ss, o, itemsText, profit, orderDate, orderTime) {
             '<div style="margin-top:4px;font-size:16px;font-weight:bold;color:#141D2B;">Total Payable: ৳' + Number(o.total || 0) + '</div>' +
             '<div style="margin-top:2px;font-size:12px;color:#059669;font-weight:bold;">Estimated Profit: ৳' + Number(profit || 0) + '</div>' +
           '</div>' +
+          (pdfBlob ? '<p style="margin:12px 0 0;font-size:12px;color:#475569;"><strong>PDF Receipt:</strong> Attached below as <code>' + escapeHtml_(pdfBlob.getName()) + '</code></p>' : '') +
           '<div style="margin-top:16px;">' +
             (waCustomer ? '<a href="' + waCustomer + '" style="display:inline-block;background:#16a34a;color:#fff;padding:9px 14px;border-radius:6px;text-decoration:none;font-weight:bold;margin-right:8px;">Send Memo on WhatsApp</a>' : '') +
             '<a href="' + sheetUrl + '" style="display:inline-block;background:#141D2B;color:#fff;padding:9px 14px;border-radius:6px;text-decoration:none;font-weight:bold;">Open Google Sheet</a>' +
@@ -965,13 +974,18 @@ function sendOrderAlerts_(ss, o, itemsText, profit, orderDate, orderTime) {
       (waCustomer ? 'WhatsApp: ' + waCustomer + '\n' : '') +
       'Sheet: ' + sheetUrl;
 
-    MailApp.sendEmail({
+    var adminMailOptions = {
       to: adminEmail,
       subject: subject,
       body: plainBody,
       htmlBody: htmlBody,
       name: brand
-    });
+    };
+    if (customerEmail && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(customerEmail)) {
+      adminMailOptions.replyTo = customerEmail;
+    }
+    if (pdfBlob) adminMailOptions.attachments = [pdfBlob];
+    MailApp.sendEmail(adminMailOptions);
   }
 
   var shortAlertText =
@@ -1015,14 +1029,130 @@ function sendOrderAlerts_(ss, o, itemsText, profit, orderDate, orderTime) {
   }
 }
 
-function sendCustomerReceiptEmail_(ss, o, orderDate, orderTime, paymentStatus) {
+function buildOrderReceiptPdfBlob_(ss, o, orderDate, orderTime, paymentStatus) {
+  var cfg = readKeyValues_(ss.getSheetByName('Settings'));
+  var brand = String(cfg.brandName || 'PriyoMan');
+  var tagline = String(cfg.tagline || 'Wear Your Confidence');
+  var shopEmail = String(cfg.email || cfg.adminAlertEmail || '').trim();
+  var shopPhone = String(cfg.phoneDisplay || '+880 1604-340801');
+  var shopAddress = String(cfg.address || 'Rahim Mansion, Ground Floor, Ideal School Road, Bhairab Bazar, Bangladesh');
+  var zoneLabel = String(o.deliveryZone || '') === 'inside_bhairab' ? 'Inside Bhairab' : 'Outside Bhairab';
+  var safeOrderId = String(o.orderId || 'ORDER').replace(/[^a-zA-Z0-9_-]/g, '');
+
+  var itemsRows = (o.items || []).map(function(i, idx) {
+    var qty = Number(i.quantity || 1);
+    var price = Number(i.price || 0);
+    var lineTotal = price * qty;
+    var rowBg = idx % 2 === 1 ? '#f8fafc' : '#ffffff';
+    return '<tr style="background:' + rowBg + ';">' +
+      '<td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;font-size:12px;">' +
+        '<strong>' + escapeHtml_(i.name) + '</strong>' +
+        (i.sku ? '<div style="font-size:10px;color:#64748b;">Code: ' + escapeHtml_(i.sku) + '</div>' : '') +
+        '<div style="font-size:10px;color:#475569;">Size: ' + escapeHtml_(i.size || '-') + ' | Color: ' + escapeHtml_(i.color || '-') + '</div>' +
+      '</td>' +
+      '<td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;text-align:center;font-size:12px;">' + qty + '</td>' +
+      '<td style="padding:10px 8px;border-bottom:1px solid #e2e8f0;text-align:right;font-size:12px;">Tk ' + price + '</td>' +
+      '<td style="padding:10px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-size:12px;font-weight:bold;">Tk ' + lineTotal + '</td>' +
+    '</tr>';
+  }).join('');
+
+  var discountRow = Number(o.discount || 0) > 0
+    ? '<tr><td style="padding:4px 0;color:#047857;font-size:12px;">Discount' + (o.promoCode ? ' (' + escapeHtml_(o.promoCode) + ')' : '') + '</td><td style="padding:4px 0;text-align:right;color:#047857;font-size:12px;font-weight:bold;">-Tk ' + Number(o.discount || 0) + '</td></tr>'
+    : '';
+
+  var pdfHtml =
+    '<!DOCTYPE html><html><head><meta charset="UTF-8" />' +
+    '<style>' +
+      '@page { size: A4; margin: 14mm; }' +
+      'body { font-family: Arial, Helvetica, sans-serif; color: #141D2B; margin: 0; padding: 0; font-size: 12px; line-height: 1.5; }' +
+    '</style></head><body>' +
+      '<div style="border:1px solid #d7dee8;border-radius:10px;overflow:hidden;">' +
+        '<div style="background:#141D2B;color:#ffffff;padding:22px 24px;">' +
+          '<table style="width:100%;border-collapse:collapse;"><tr>' +
+            '<td style="vertical-align:top;">' +
+              '<div style="font-size:24px;font-weight:bold;letter-spacing:0.3px;">' + escapeHtml_(brand) + '</div>' +
+              '<div style="font-size:11px;color:#cbd5e1;margin-top:2px;">' + escapeHtml_(tagline) + ' | Official Order Receipt / Memo</div>' +
+            '</td>' +
+            '<td style="vertical-align:top;text-align:right;">' +
+              '<div style="display:inline-block;background:#F98636;color:#0E1520;font-size:12px;font-weight:bold;padding:5px 12px;border-radius:6px;">Order ID: ' + escapeHtml_(o.orderId || '-') + '</div>' +
+              '<div style="font-size:11px;color:#e2e8f0;margin-top:6px;">Date: ' + escapeHtml_(orderDate || '-') + '</div>' +
+              '<div style="font-size:11px;color:#e2e8f0;">Time (12h): ' + escapeHtml_(orderTime || '-') + '</div>' +
+            '</td>' +
+          '</tr></table>' +
+        '</div>' +
+
+        '<div style="padding:20px 24px;">' +
+          '<table style="width:100%;border-collapse:collapse;margin-bottom:18px;border:1px solid #e2e8f0;background:#f8fafc;"><tr>' +
+            '<td style="width:55%;padding:12px 14px;vertical-align:top;border-right:1px solid #e2e8f0;">' +
+              '<div style="font-size:10px;font-weight:bold;color:#64748b;text-transform:uppercase;margin-bottom:4px;">Customer Details</div>' +
+              '<div style="font-size:14px;font-weight:bold;color:#141D2B;">' + escapeHtml_(o.customerName || '-') + '</div>' +
+              '<div style="font-size:12px;color:#334155;margin-top:2px;">Phone: ' + escapeHtml_(o.phone || '-') + '</div>' +
+              (o.customerEmail ? '<div style="font-size:11px;color:#334155;">Email: ' + escapeHtml_(o.customerEmail) + '</div>' : '') +
+              '<div style="font-size:12px;color:#334155;margin-top:2px;">Address: ' + escapeHtml_(o.address || '-') + ', ' + escapeHtml_(o.city || '-') + '</div>' +
+              (o.note ? '<div style="font-size:11px;color:#64748b;margin-top:4px;">Note: ' + escapeHtml_(o.note) + '</div>' : '') +
+            '</td>' +
+            '<td style="width:45%;padding:12px 14px;vertical-align:top;">' +
+              '<div style="font-size:10px;font-weight:bold;color:#64748b;text-transform:uppercase;margin-bottom:4px;">Order &amp; Payment</div>' +
+              '<div style="font-size:12px;color:#334155;"><strong>Delivery Zone:</strong> ' + escapeHtml_(zoneLabel) + '</div>' +
+              '<div style="font-size:12px;color:#334155;margin-top:2px;"><strong>Payment Method:</strong> ' + escapeHtml_(o.paymentMethod || 'COD') + '</div>' +
+              (o.trxId ? '<div style="font-size:12px;color:#334155;margin-top:2px;"><strong>TrxID:</strong> ' + escapeHtml_(o.trxId) + '</div>' : '') +
+              '<div style="font-size:12px;color:#334155;margin-top:2px;"><strong>Payment Status:</strong> ' + escapeHtml_(paymentStatus || 'Unpaid') + '</div>' +
+            '</td>' +
+          '</tr></table>' +
+
+          '<table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;margin-bottom:18px;">' +
+            '<thead><tr style="background:#141D2B;color:#ffffff;">' +
+              '<th style="padding:9px 10px;text-align:left;font-size:11px;">Product Details</th>' +
+              '<th style="padding:9px 8px;text-align:center;font-size:11px;width:55px;">Qty</th>' +
+              '<th style="padding:9px 8px;text-align:right;font-size:11px;width:85px;">Unit Price</th>' +
+              '<th style="padding:9px 10px;text-align:right;font-size:11px;width:95px;">Line Total</th>' +
+            '</tr></thead>' +
+            '<tbody>' + itemsRows + '</tbody>' +
+          '</table>' +
+
+          '<table style="width:100%;border-collapse:collapse;margin-bottom:16px;"><tr>' +
+            '<td style="width:52%;vertical-align:bottom;padding-right:16px;">' +
+              '<div style="background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:10px 12px;font-size:11px;color:#991b1b;">' +
+                '<strong>Return Policy:</strong> To return any product, the delivery charge must be paid by the customer.' +
+              '</div>' +
+            '</td>' +
+            '<td style="width:48%;vertical-align:top;">' +
+              '<div style="background:#fff7f0;border:1px solid #f5cfb0;border-radius:8px;padding:12px 14px;">' +
+                '<table style="width:100%;border-collapse:collapse;">' +
+                  '<tr><td style="padding:4px 0;font-size:12px;color:#334155;">Subtotal</td><td style="padding:4px 0;text-align:right;font-size:12px;font-weight:bold;">Tk ' + Number(o.subtotal || 0) + '</td></tr>' +
+                  discountRow +
+                  '<tr><td style="padding:4px 0;font-size:12px;color:#334155;">Delivery (' + escapeHtml_(zoneLabel) + ')</td><td style="padding:4px 0;text-align:right;font-size:12px;font-weight:bold;">' + (Number(o.deliveryFee || 0) === 0 ? 'Free' : 'Tk ' + Number(o.deliveryFee || 0)) + '</td></tr>' +
+                  '<tr><td style="padding:8px 0 0;border-top:1px solid #f5cfb0;font-size:15px;font-weight:bold;color:#141D2B;">Total Payable</td><td style="padding:8px 0 0;border-top:1px solid #f5cfb0;text-align:right;font-size:16px;font-weight:bold;color:#141D2B;">Tk ' + Number(o.total || 0) + '</td></tr>' +
+                '</table>' +
+              '</div>' +
+            '</td>' +
+          '</tr></table>' +
+
+          '<div style="margin-top:14px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;text-align:center;">' +
+            '<strong style="color:#141D2B;">' + escapeHtml_(brand) + ' Support Team</strong>' +
+            (shopEmail ? ' | ' + escapeHtml_(shopEmail) : '') +
+            ' | ' + escapeHtml_(shopPhone) + '<br/>' +
+            escapeHtml_(shopAddress) + '<br/>' +
+            '<span style="color:#94a3b8;">Thank you for shopping with ' + escapeHtml_(brand) + '!</span>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</body></html>';
+
+  var fileName = brand.replace(/[^a-zA-Z0-9]/g, '') + '-Receipt-' + safeOrderId + '.pdf';
+  return Utilities.newBlob(pdfHtml, 'text/html', fileName.replace(/\.pdf$/, '.html'))
+    .getAs('application/pdf')
+    .setName(fileName);
+}
+
+function sendCustomerReceiptEmail_(ss, o, orderDate, orderTime, paymentStatus, pdfBlob) {
   var toEmail = String(o.customerEmail || '').trim();
   if (!toEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(toEmail)) return;
 
   var cfg = readKeyValues_(ss.getSheetByName('Settings'));
   var brand = String(cfg.brandName || 'PriyoMan');
   var tagline = String(cfg.tagline || 'Wear Your Confidence');
-  var replyEmail = String(cfg.adminAlertEmail || cfg.email || '').trim();
+  var adminEmail = String(cfg.adminAlertEmail || cfg.email || '').trim();
   var shopPhone = String(cfg.phoneDisplay || '+880 1604-340801');
   var shopWaDigits = String(cfg.whatsapp || '8801604340801').replace(/\D/g, '');
   var shopAddress = String(cfg.address || 'Rahim Mansion, Ground Floor, Ideal School Road, Bhairab Bazar, Bangladesh');
@@ -1052,7 +1182,7 @@ function sendCustomerReceiptEmail_(ss, o, orderDate, orderTime, paymentStatus) {
         '<div style="margin-top:10px;display:inline-block;background:#F98636;color:#0E1520;font-size:12px;font-weight:bold;padding:4px 10px;border-radius:6px;">Order ID: ' + escapeHtml_(o.orderId || '-') + '</div>' +
       '</div>' +
       '<div style="padding:20px 22px;color:#141D2B;font-size:13px;line-height:1.55;">' +
-        '<p style="margin:0 0 12px;">Assalamu Alaikum <strong>' + escapeHtml_(o.customerName || 'Customer') + '</strong>,<br/>Thank you for ordering from ' + escapeHtml_(brand) + '! Here is your order memo:</p>' +
+        '<p style="margin:0 0 12px;">Assalamu Alaikum <strong>' + escapeHtml_(o.customerName || 'Customer') + '</strong>,<br/>Thank you for ordering from ' + escapeHtml_(brand) + '! ' + (pdfBlob ? 'Your official PDF receipt/memo is attached with this email.' : 'Here is your order memo:') + '</p>' +
         '<table style="width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:14px;font-size:12px;">' +
           '<tr>' +
             '<td style="padding:9px 12px;border-right:1px solid #e2e8f0;width:50%;"><strong>Order Date:</strong><br/>' + escapeHtml_(orderDate || '-') + '</td>' +
@@ -1083,7 +1213,7 @@ function sendCustomerReceiptEmail_(ss, o, orderDate, orderTime, paymentStatus) {
           '<a href="https://wa.me/' + shopWaDigits + '?text=' + encodeURIComponent('Hi ' + brand + ', I have a question about order ' + (o.orderId || '')) + '" style="display:inline-block;background:#16a34a;color:#ffffff;padding:9px 14px;border-radius:6px;text-decoration:none;font-weight:bold;font-size:12px;">Contact on WhatsApp</a>' +
         '</div>' +
         '<div style="margin-top:18px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;">' +
-          '<strong>' + escapeHtml_(brand) + '</strong> · ' + escapeHtml_(shopPhone) + '<br/>' + escapeHtml_(shopAddress) +
+          '<strong>Support Team - ' + escapeHtml_(brand) + '</strong>' + (adminEmail ? ' · ' + escapeHtml_(adminEmail) : '') + ' · ' + escapeHtml_(shopPhone) + '<br/>' + escapeHtml_(shopAddress) +
         '</div>' +
       '</div>' +
     '</div>';
@@ -1105,7 +1235,9 @@ function sendCustomerReceiptEmail_(ss, o, orderDate, orderTime, paymentStatus) {
     (Number(o.discount || 0) > 0 ? 'Discount: -Tk ' + Number(o.discount || 0) + '\n' : '') +
     'Delivery (' + zoneLabel + '): Tk ' + Number(o.deliveryFee || 0) + '\n' +
     'Total Payable: Tk ' + Number(o.total || 0) + '\n\n' +
+    (pdfBlob ? 'Your PDF receipt/memo is attached to this email.\n\n' : '') +
     'Need help? WhatsApp: https://wa.me/' + shopWaDigits + '\n' +
+    'Support Team - ' + brand + (adminEmail ? ' (' + adminEmail + ')' : '') + '\n' +
     shopAddress;
 
   var mailOptions = {
@@ -1113,9 +1245,10 @@ function sendCustomerReceiptEmail_(ss, o, orderDate, orderTime, paymentStatus) {
     subject: subject,
     body: plainBody,
     htmlBody: htmlBody,
-    name: brand
+    name: 'Support Team - ' + brand
   };
-  if (replyEmail) mailOptions.replyTo = replyEmail;
+  if (adminEmail) mailOptions.replyTo = adminEmail;
+  if (pdfBlob) mailOptions.attachments = [pdfBlob];
   MailApp.sendEmail(mailOptions);
 }
 
@@ -1140,5 +1273,11 @@ function testOrderAlert() {
     total: 1680,
     note: 'This is a test alert from PriyoMan!'
   };
-  sendOrderAlerts_(ss, sample, 'Signature Fleece Hoodie (L, Black) x1', 670, d, t);
+  var pdfBlob = null;
+  try {
+    pdfBlob = buildOrderReceiptPdfBlob_(ss, sample, d, t, 'Unpaid');
+  } catch (err) {
+    Logger.log('Test PDF failed: ' + err);
+  }
+  sendOrderAlerts_(ss, sample, 'Signature Fleece Hoodie (L, Black) x1', 670, d, t, pdfBlob);
 }

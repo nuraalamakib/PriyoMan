@@ -65,6 +65,7 @@ export default function App() {
 
   const [bannerVisible, setBannerVisible] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [expandedMobileCat, setExpandedMobileCat] = useState<string | null>(null);
   const [catDropdownOpen, setCatDropdownOpen] = useState(false);
   const catDropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -759,81 +760,183 @@ export default function App() {
             </button>
           </div>
         </div>
+      </header>
 
-        {/* Mobile Drawer Menu */}
-        {mobileMenuOpen && (
-          <div className="border-t border-[#E5E9F0] bg-white px-4 py-4 md:hidden">
-            <div className="flex flex-col gap-3 text-sm font-medium text-[#141D2B]">
+      {/* Mobile Minimalist Half-Screen Slide-In Menu Drawer (outside header so fixed covers viewport cleanly) */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-[#0E1520]/45 backdrop-blur-[2px] md:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile menu"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <aside
+            className="pm-drawer-in flex h-full w-[68vw] max-w-[274px] min-w-[228px] flex-col overflow-hidden bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Compact Navy Header Strip */}
+            <div className="flex items-center justify-between bg-[#141D2B] px-3.5 py-3 text-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F98636] shadow-[0_0_8px_rgba(249,134,54,0.85)]" />
+                <span className="truncate font-display text-sm font-bold tracking-tight">
+                  Menu
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close menu"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white/90 transition-colors hover:bg-white/20"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Scrollable Minimalist Content */}
+            <div className="flex-1 space-y-3 overflow-y-auto px-3 py-3">
+              {/* Primary Shop All Pill */}
               <a
                 href="#shop"
                 onClick={(e) => {
+                  playSelectSound();
                   setMobileMenuOpen(false);
                   if (activeProduct) {
                     e.preventDefault();
                     closeProductPage('shop');
                   }
                 }}
-                className="py-1"
+                className="flex items-center justify-between rounded-xl border border-[#F98636]/25 bg-[#FFF5EC] px-3 py-2 text-xs font-bold text-[#141D2B] transition-colors active:scale-[0.98]"
               >
-                Shop All
+                <span>Shop All</span>
+                <ArrowRight className="h-3.5 w-3.5 text-[#E26E1F]" />
               </a>
-              <div className="space-y-2 border-y border-[#EEF1F5] py-3">
-                <div className="text-xs font-semibold text-[#526075]">Categories</div>
-                {categoryTree.map((cat) => (
-                  <div key={cat.name} className="space-y-1">
-                    <button
-                      type="button"
-                      onClick={() => selectCategory(cat.name, 'All', true)}
-                      className="flex w-full items-center justify-between py-1 text-left font-semibold text-[#141D2B]"
+
+              {/* Color-Separated Categories with Dropdown Accordions */}
+              <div className="space-y-1.5">
+                <div className="px-1 text-[10px] font-bold tracking-wider text-[#6B778C] uppercase">
+                  Categories
+                </div>
+                {categoryTree.map((cat, idx) => {
+                  const palette = [
+                    { dot: 'bg-[#F98636]', tint: 'bg-[#FFF7F0] border-[#F98636]/25', badge: 'bg-[#F98636]/12 text-[#C85A11]' },
+                    { dot: 'bg-[#3B82F6]', tint: 'bg-[#F2F7FF] border-[#3B82F6]/20', badge: 'bg-[#3B82F6]/10 text-[#1D4ED8]' },
+                    { dot: 'bg-[#10B981]', tint: 'bg-[#ECFDF5] border-[#10B981]/20', badge: 'bg-[#10B981]/10 text-[#047857]' },
+                    { dot: 'bg-[#8B5CF6]', tint: 'bg-[#F5F3FF] border-[#8B5CF6]/20', badge: 'bg-[#8B5CF6]/10 text-[#6D28D9]' },
+                    { dot: 'bg-[#EC4899]', tint: 'bg-[#FDF2F8] border-[#EC4899]/20', badge: 'bg-[#EC4899]/10 text-[#BE185D]' },
+                  ][idx % 5];
+                  const hasSubs = cat.subcategories.length > 0;
+                  const isExpanded = expandedMobileCat === cat.name;
+
+                  return (
+                    <div
+                      key={cat.name}
+                      className={`overflow-hidden rounded-xl border transition-colors ${
+                        isExpanded
+                          ? palette.tint
+                          : 'border-[#EEF1F5] bg-[#FAFBFD]'
+                      }`}
                     >
-                      <span>{cat.name}</span>
-                      <span className="font-mono text-xs text-[#6B778C] tabular-nums">{cat.count}</span>
-                    </button>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 pl-3 text-xs text-[#526075]">
-                      {cat.subcategories.map((sub) => (
-                        <button
-                          key={sub.name}
-                          type="button"
-                          onClick={() => selectCategory(cat.name, sub.name, true)}
-                          className="hover:text-[#E26E1F]"
-                        >
-                          {sub.name}
-                        </button>
-                      ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playSelectSound();
+                          if (hasSubs) {
+                            setExpandedMobileCat((prev) => (prev === cat.name ? null : cat.name));
+                          } else {
+                            selectCategory(cat.name, 'All', true);
+                          }
+                        }}
+                        className="flex w-full items-center justify-between gap-2 px-2.5 py-2 text-left text-xs font-semibold text-[#141D2B]"
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className={`h-2 w-2 shrink-0 rounded-full ${palette.dot}`} />
+                          <span className="truncate">{cat.name}</span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-1.5">
+                          <span className={`rounded-full px-1.5 py-0.5 font-mono text-[9.5px] font-bold tabular-nums ${palette.badge}`}>
+                            {cat.count}
+                          </span>
+                          {hasSubs && (
+                            <ChevronDown
+                              className={`h-3.5 w-3.5 text-[#64748B] transition-transform duration-200 ${
+                                isExpanded ? 'rotate-180 text-[#141D2B]' : ''
+                              }`}
+                            />
+                          )}
+                        </span>
+                      </button>
+
+                      {hasSubs && isExpanded && (
+                        <div className="space-y-0.5 border-t border-black/5 bg-white/75 px-2 py-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              playSelectSound();
+                              selectCategory(cat.name, 'All', true);
+                            }}
+                            className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[11px] font-semibold text-[#141D2B] transition-colors hover:bg-[#F1F5F9]"
+                          >
+                            <span className="truncate">All {cat.name}</span>
+                            <ArrowRight className="h-3 w-3 shrink-0 text-[#94A3B8]" />
+                          </button>
+                          {cat.subcategories.map((sub) => (
+                            <button
+                              key={sub.name}
+                              type="button"
+                              onClick={() => {
+                                playSelectSound();
+                                selectCategory(cat.name, sub.name, true);
+                              }}
+                              className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[11px] font-medium text-[#526075] transition-colors hover:bg-[#FFF5EC] hover:text-[#E26E1F]"
+                            >
+                              <span className="truncate">{sub.name}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  playSelectSound();
-                  setMobileMenuOpen(false);
-                  setTrackOpen(true);
-                }}
-                className="flex items-center gap-2 py-1 text-left text-[#141D2B] hover:text-[#E26E1F]"
-              >
-                <PackageSearch className="h-4 w-4 text-[#E26E1F]" />
-                <span>Track Order</span>
-              </button>
-              <a
-                href="#contact"
-                onClick={(e) => {
-                  setMobileMenuOpen(false);
-                  if (activeProduct) {
-                    e.preventDefault();
-                    closeProductPage('contact');
-                  }
-                }}
-                className="py-1"
-              >
-                Contact
-              </a>
-              <PWAInstallButton variant="menu" />
+
+              {/* Quick Links Card */}
+              <div className="space-y-1 rounded-xl border border-[#EEF1F5] bg-[#F6F7F9] p-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSelectSound();
+                    setMobileMenuOpen(false);
+                    setTrackOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-[#141D2B] transition-colors hover:bg-white"
+                >
+                  <PackageSearch className="h-3.5 w-3.5 shrink-0 text-[#E26E1F]" />
+                  <span>Track Order</span>
+                </button>
+                <a
+                  href="#contact"
+                  onClick={(e) => {
+                    playSelectSound();
+                    setMobileMenuOpen(false);
+                    if (activeProduct) {
+                      e.preventDefault();
+                      closeProductPage('contact');
+                    }
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-[#141D2B] transition-colors hover:bg-white"
+                >
+                  <Phone className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                  <span>Contact</span>
+                </a>
+                <div className="px-1 pt-0.5">
+                  <PWAInstallButton variant="menu" />
+                </div>
+              </div>
             </div>
-          </div>
-        )}
-      </header>
+          </aside>
+        </div>
+      )}
 
       {activeProduct ? (
         /* Full-Page Product Detail View (integrated seamlessly as part of the website) */

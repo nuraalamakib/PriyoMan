@@ -2124,6 +2124,20 @@ function escapeHtml_(str) {
     .replace(/'/g, '&#39;');
 }
 
+var PRIYOMAN_LOGO_BASE64 = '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';
+
+function getBrandLogoBlob_() {
+  try {
+    return Utilities.newBlob(
+      Utilities.base64Decode(PRIYOMAN_LOGO_BASE64),
+      'image/png',
+      'priyoman-logo.png'
+    );
+  } catch (err) {
+    return null;
+  }
+}
+
 function sendOrderAlerts_(ss, o, itemsText, profit, orderDate, orderTime, pdfBlob) {
   var cfg = readKeyValues_(ss.getSheetByName('Settings'));
   var brand = String(cfg.brandName || 'PriyoMan');
@@ -2156,11 +2170,17 @@ function sendOrderAlerts_(ss, o, itemsText, profit, orderDate, orderTime, pdfBlo
       '</tr>';
     }).join('');
 
+    var logoBlob = getBrandLogoBlob_();
     var htmlBody =
       '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #e5e9f0;border-radius:12px;overflow:hidden;">' +
         '<div style="background:#141D2B;color:#ffffff;padding:16px 20px;">' +
-          '<h2 style="margin:0;font-size:18px;">' + escapeHtml_(brand) + ' — New Order Alert!</h2>' +
-          '<p style="margin:4px 0 0;color:#F98636;font-size:13px;font-weight:bold;">Order ID: ' + escapeHtml_(o.orderId || '-') + ' · ' + escapeHtml_(alertDate) + ' (' + escapeHtml_(alertTime) + ')</p>' +
+          '<table style="border-collapse:collapse;"><tr>' +
+            (logoBlob ? '<td style="padding-right:12px;vertical-align:middle;"><img src="cid:brandLogo" alt="' + escapeHtml_(brand) + '" width="42" height="42" style="display:block;border-radius:8px;border:1px solid #334155;" /></td>' : '') +
+            '<td style="vertical-align:middle;">' +
+              '<h2 style="margin:0;font-size:18px;">' + escapeHtml_(brand) + ' — New Order Alert!</h2>' +
+              '<p style="margin:4px 0 0;color:#F98636;font-size:13px;font-weight:bold;">Order ID: ' + escapeHtml_(o.orderId || '-') + ' · ' + escapeHtml_(alertDate) + ' (' + escapeHtml_(alertTime) + ')</p>' +
+            '</td>' +
+          '</tr></table>' +
         '</div>' +
         '<div style="padding:18px 20px;color:#141D2B;font-size:13px;line-height:1.5;">' +
           '<p style="margin:0 0 8px;"><strong>Customer:</strong> ' + escapeHtml_(o.customerName || '-') + '</p>' +
@@ -2210,6 +2230,7 @@ function sendOrderAlerts_(ss, o, itemsText, profit, orderDate, orderTime, pdfBlo
       adminMailOptions.replyTo = customerEmail;
     }
     if (pdfBlob) adminMailOptions.attachments = [pdfBlob];
+    if (logoBlob) adminMailOptions.inlineImages = { brandLogo: logoBlob };
     MailApp.sendEmail(adminMailOptions);
   }
 
@@ -2285,20 +2306,31 @@ function buildOrderReceiptPdfBlob_(ss, o, orderDate, orderTime, paymentStatus) {
     ? '<tr><td style="padding:4px 0;color:#047857;font-size:12px;">Discount' + (o.promoCode ? ' (' + escapeHtml_(o.promoCode) + ')' : '') + '</td><td style="padding:4px 0;text-align:right;color:#047857;font-size:12px;font-weight:bold;">-Tk ' + Number(o.discount || 0) + '</td></tr>'
     : '';
 
+  var pageSizeCfg = String(cfg.memoPageSize || 'auto').trim().toLowerCase();
+  var pageCss = 'size: auto; margin: 10mm;';
+  if (pageSizeCfg === 'a4') pageCss = 'size: A4; margin: 12mm;';
+  else if (pageSizeCfg === 'a5') pageCss = 'size: A5; margin: 8mm;';
+  else if (pageSizeCfg === 'letter') pageCss = 'size: letter; margin: 12mm;';
+  else if (pageSizeCfg === '80mm' || pageSizeCfg === 'thermal80') pageCss = 'size: 80mm auto; margin: 4mm;';
+  else if (pageSizeCfg === '58mm' || pageSizeCfg === 'thermal58') pageCss = 'size: 58mm auto; margin: 3mm;';
+
   var pdfHtml =
     '<!DOCTYPE html><html><head><meta charset="UTF-8" />' +
     '<style>' +
-      '@page { size: A4; margin: 14mm; }' +
+      '@page { ' + pageCss + ' }' +
       'body { font-family: Arial, Helvetica, sans-serif; color: #141D2B; margin: 0; padding: 0; font-size: 12px; line-height: 1.5; }' +
     '</style></head><body>' +
       '<div style="border:1px solid #d7dee8;border-radius:10px;overflow:hidden;">' +
-        '<div style="background:#141D2B;color:#ffffff;padding:22px 24px;">' +
+        '<div style="background:#141D2B;color:#ffffff;padding:20px 24px;">' +
           '<table style="width:100%;border-collapse:collapse;"><tr>' +
-            '<td style="vertical-align:top;">' +
+            '<td style="vertical-align:middle;width:58px;padding-right:12px;">' +
+              '<img src="data:image/png;base64,' + PRIYOMAN_LOGO_BASE64 + '" alt="' + escapeHtml_(brand) + '" width="50" height="50" style="display:block;border-radius:8px;border:1px solid #334155;" />' +
+            '</td>' +
+            '<td style="vertical-align:middle;">' +
               '<div style="font-size:24px;font-weight:bold;letter-spacing:0.3px;">' + escapeHtml_(brand) + '</div>' +
               '<div style="font-size:11px;color:#cbd5e1;margin-top:2px;">' + escapeHtml_(tagline) + ' | Official Order Receipt / Memo</div>' +
             '</td>' +
-            '<td style="vertical-align:top;text-align:right;">' +
+            '<td style="vertical-align:middle;text-align:right;">' +
               '<div style="display:inline-block;background:#F98636;color:#0E1520;font-size:12px;font-weight:bold;padding:5px 12px;border-radius:6px;">Order ID: ' + escapeHtml_(o.orderId || '-') + '</div>' +
               '<div style="font-size:11px;color:#e2e8f0;margin-top:6px;">Date: ' + escapeHtml_(orderDate || '-') + '</div>' +
               '<div style="font-size:11px;color:#e2e8f0;">Time (12h): ' + escapeHtml_(orderTime || '-') + '</div>' +
@@ -2399,12 +2431,18 @@ function sendCustomerReceiptEmail_(ss, o, orderDate, orderTime, paymentStatus, p
     ? '<div style="color:#047857;margin-top:3px;">Discount' + (o.promoCode ? ' (' + escapeHtml_(o.promoCode) + ')' : '') + ': <strong>-৳' + Number(o.discount || 0) + '</strong></div>'
     : '';
 
+  var logoBlob = getBrandLogoBlob_();
   var htmlBody =
     '<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;border:1px solid #e5e9f0;border-radius:12px;overflow:hidden;background:#ffffff;">' +
       '<div style="background:#141D2B;color:#ffffff;padding:20px 22px;">' +
-        '<div style="font-size:20px;font-weight:bold;">' + escapeHtml_(brand) + '</div>' +
-        '<div style="font-size:12px;color:#cbd5e1;margin-top:2px;">' + escapeHtml_(tagline) + ' · Official Order Memo</div>' +
-        '<div style="margin-top:10px;display:inline-block;background:#F98636;color:#0E1520;font-size:12px;font-weight:bold;padding:4px 10px;border-radius:6px;">Order ID: ' + escapeHtml_(o.orderId || '-') + '</div>' +
+        '<table style="border-collapse:collapse;"><tr>' +
+          (logoBlob ? '<td style="padding-right:12px;vertical-align:middle;"><img src="cid:brandLogo" alt="' + escapeHtml_(brand) + '" width="46" height="46" style="display:block;border-radius:8px;border:1px solid #334155;" /></td>' : '') +
+          '<td style="vertical-align:middle;">' +
+            '<div style="font-size:20px;font-weight:bold;">' + escapeHtml_(brand) + '</div>' +
+            '<div style="font-size:12px;color:#cbd5e1;margin-top:2px;">' + escapeHtml_(tagline) + ' · Official Order Memo</div>' +
+            '<div style="margin-top:8px;display:inline-block;background:#F98636;color:#0E1520;font-size:12px;font-weight:bold;padding:4px 10px;border-radius:6px;">Order ID: ' + escapeHtml_(o.orderId || '-') + '</div>' +
+          '</td>' +
+        '</tr></table>' +
       '</div>' +
       '<div style="padding:20px 22px;color:#141D2B;font-size:13px;line-height:1.55;">' +
         '<p style="margin:0 0 12px;">Assalamu Alaikum <strong>' + escapeHtml_(o.customerName || 'Customer') + '</strong>,<br/>Thank you for ordering from ' + escapeHtml_(brand) + '! ' + (pdfBlob ? 'Your official PDF receipt/memo is attached with this email.' : 'Here is your order memo:') + '</p>' +
@@ -2474,6 +2512,7 @@ function sendCustomerReceiptEmail_(ss, o, orderDate, orderTime, paymentStatus, p
   };
   if (adminEmail) mailOptions.replyTo = adminEmail;
   if (pdfBlob) mailOptions.attachments = [pdfBlob];
+  if (logoBlob) mailOptions.inlineImages = { brandLogo: logoBlob };
   MailApp.sendEmail(mailOptions);
 }
 

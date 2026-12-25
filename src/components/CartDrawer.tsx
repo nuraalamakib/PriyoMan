@@ -16,6 +16,7 @@ import {
   Copy,
   Calendar,
   Clock,
+  Printer,
 } from 'lucide-react';
 import { CartItem, DeliveryZone, OrderSubmission, PromoCode } from '../types/store';
 import {
@@ -29,6 +30,9 @@ import {
 import {
   downloadOrderReceiptPDF,
   formatOrderDateTime,
+  MEMO_PAGE_SIZES,
+  MemoPageSize,
+  printOrderReceiptPDF,
   ReceiptBrandInfo,
   shareOrderReceiptPDF,
 } from '../lib/receipt';
@@ -164,6 +168,7 @@ export default function CartDrawer({
   const [sheetSynced, setSheetSynced] = useState(false);
   const [copiedText, setCopiedText] = useState(false);
   const [pdfFeedback, setPdfFeedback] = useState<string>('');
+  const [memoPageSize, setMemoPageSize] = useState<MemoPageSize>('a4');
 
   // Sync step whenever drawer opens (e.g., Buy Now opens straight into Checkout)
   useEffect(() => {
@@ -509,27 +514,79 @@ export default function CartDrawer({
                 Send Details on WhatsApp
               </a>
 
-              {/* Secondary: Download PDF Receipt & Native Share PDF to Any App */}
-              <div className="grid grid-cols-2 gap-2">
+              {/* Page Size Selector for PDF Memo & Print */}
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E3E8F0] bg-[#F8FAFC] px-2.5 py-1.5">
+                <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                  Page Size
+                </span>
+                <div className="flex flex-wrap items-center justify-end gap-1">
+                  {MEMO_PAGE_SIZES.map((opt) => {
+                    const active = memoPageSize === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        title={`${opt.label} (${opt.hint})`}
+                        onClick={() => {
+                          playSelectSound();
+                          setMemoPageSize(opt.id);
+                        }}
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-bold transition-colors ${
+                          active
+                            ? 'bg-[#141D2B] text-white'
+                            : 'bg-white text-[#475569] border border-[#D5DCE6] hover:border-[#F98636] hover:text-[#141D2B]'
+                        }`}
+                      >
+                        {opt.shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Secondary: Download PDF Receipt, Direct Print & Native Share PDF */}
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     playSelectSound();
-                    const file = downloadOrderReceiptPDF(confirmedOrder, brandInfo);
+                    const file = downloadOrderReceiptPDF(confirmedOrder, brandInfo, memoPageSize);
                     setPdfFeedback(`PDF downloaded: ${file}`);
                     window.setTimeout(() => setPdfFeedback(''), 3200);
                   }}
-                  className="pm-btn-shine inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#141D2B] px-3 text-xs font-semibold text-white hover:bg-[#233047]"
+                  className="pm-btn-shine inline-flex h-10 items-center justify-center gap-1 rounded-lg bg-[#141D2B] px-2 text-[11px] font-semibold text-white hover:bg-[#233047]"
                 >
                   <Download className="h-3.5 w-3.5 shrink-0" />
-                  <span>PDF Receipt</span>
+                  <span>PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playSelectSound();
+                    const res = printOrderReceiptPDF(confirmedOrder, brandInfo, memoPageSize);
+                    setPdfFeedback(
+                      res === 'printing'
+                        ? `Opening ${memoPageSize.toUpperCase()} print preview...`
+                        : `PDF downloaded for printing (${memoPageSize.toUpperCase()})`
+                    );
+                    window.setTimeout(() => setPdfFeedback(''), 3200);
+                  }}
+                  className="pm-btn-shine inline-flex h-10 items-center justify-center gap-1 rounded-lg border border-[#141D2B] bg-white px-2 text-[11px] font-bold text-[#141D2B] hover:bg-[#141D2B] hover:text-white"
+                >
+                  <Printer className="h-3.5 w-3.5 shrink-0" />
+                  <span>Print</span>
                 </button>
                 <button
                   type="button"
                   onClick={async () => {
                     playSelectSound();
                     const text = buildWhatsAppOrderText(confirmedOrder, brandInfo?.name);
-                    const result = await shareOrderReceiptPDF(confirmedOrder, text, brandInfo);
+                    const result = await shareOrderReceiptPDF(
+                      confirmedOrder,
+                      text,
+                      brandInfo,
+                      memoPageSize
+                    );
                     if (result === 'shared') {
                       setPdfFeedback('Receipt shared!');
                     } else if (result === 'downloaded') {
@@ -539,7 +596,7 @@ export default function CartDrawer({
                       window.setTimeout(() => setPdfFeedback(''), 3400);
                     }
                   }}
-                  className="pm-btn-shine inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#F98636] px-3 text-xs font-bold text-[#0E1520] hover:bg-[#E26E1F] hover:text-white"
+                  className="pm-btn-shine inline-flex h-10 items-center justify-center gap-1 rounded-lg bg-[#F98636] px-2 text-[11px] font-bold text-[#0E1520] hover:bg-[#E26E1F] hover:text-white"
                 >
                   <Share2 className="h-3.5 w-3.5 shrink-0" />
                   <span>Share PDF</span>

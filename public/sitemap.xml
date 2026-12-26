@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"
+>
+  <url>
+    <loc>https://nuraalamakib.github.io/PriyoMan/</loc>
+    <lastmod>2026-12-26</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://nuraalamakib.github.io/PriyoMan/pwa-512x512.png</image:loc>
+      <image:title>PriyoMan — Wear Your Confidence</image:title>
+      <image:caption>PriyoMan clothing brand in Bhairab Bazar, Bangladesh — 380 GSM fleece hoodies and 220 GSM combed cotton drop shoulder tees.</image:caption>
+    </image:image>
+  </url>
+  <url>
+    <loc>https://nuraalamakib.github.io/PriyoMan/llms.txt</loc>
+    <lastmod>2026-12-26</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+</urlset>

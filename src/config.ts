@@ -15,7 +15,7 @@ export const STORE_CONFIG = {
 
   // Paste your Google Apps Script Web App URL here:
   // Example: 'https://script.google.com/macros/s/AKfycb.../exec'
-  APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbwhiiP1e2ucB2TMKdF5zCVysLwzPGFDNdpuEsqh8n9aAlP0g1oLqDyLHDkOoL6Kc_ik/exec',
+  APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxMoAaK5wwWJkT0Hu5suCCoQUGpAX4uhC0oXnIjgyaSoGCLS2d5fDjDjbcHm97PGR0L/exec',
 
   // Contact & Display Center (overridable from Google Sheet "Settings" tab)
   whatsappDigits: '8801604340801',

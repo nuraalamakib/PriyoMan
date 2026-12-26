@@ -43,7 +43,7 @@ export const STORE_CONFIG = {
   aboutText:
     'PriyoMan brings together durable heavyweight fleece, enzyme-washed cotton tees, and tailored modern essentials designed for lasting comfort and style.',
   facebookUrl: 'https://www.facebook.com/priyomanbrand',
-  instagramUrl: '',
+  instagramUrl: 'https://www.instagram.com/priyomanbrand/',
   tiktokUrl: 'https://www.tiktok.com/@priyoman.brand',
   youtubeUrl: '',
   footerText: 'Wear Your Confidence · Quality everyday essentials crafted in Bangladesh.',
